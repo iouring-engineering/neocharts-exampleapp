@@ -34,6 +34,49 @@ import {
 
 export const THEME_STORAGE_KEY = 'nxtchart-demo-theme'
 
+const SCRIPTS_STORAGE_KEY = 'neocharts.example.scripts'
+const MAX_SCRIPTS = 20
+
+/** The SavedScript wire shape (see NeoChartsScripts). */
+interface SavedScript {
+  id: string
+  name: string
+  source: string
+  updatedAt: number
+}
+
+const RSI_BANDS = `//@version=6
+indicator("RSI Bands", overlay = false, precision = 2)
+len = input.int(14, "Length", minval = 1)
+src = input.source(close, "Source")
+r = ta.rsi(src, len)
+plot(r, "RSI", color = color.purple)
+hline(70, "Upper", color = color.red)
+hline(30, "Lower", color = color.green)`
+
+/** The stored scripts, seeding "RSI Bands" when nothing is stored yet. */
+function readScripts(): SavedScript[] {
+  try {
+    const raw = localStorage.getItem(SCRIPTS_STORAGE_KEY)
+    if (raw != null) return JSON.parse(raw) as SavedScript[]
+  } catch {
+    // Blocked or corrupt storage: start again from the seed.
+  }
+  const seeded = [
+    { id: crypto.randomUUID(), name: 'RSI Bands', source: RSI_BANDS, updatedAt: Date.now() },
+  ]
+  writeScripts(seeded)
+  return seeded
+}
+
+function writeScripts(scripts: SavedScript[]): void {
+  try {
+    localStorage.setItem(SCRIPTS_STORAGE_KEY, JSON.stringify(scripts))
+  } catch {
+    // Blocked storage: the demo just forgets the change.
+  }
+}
+
 /** The mount theme: the landing page's saved brightness plus demo brand colors. */
 export function currentTheme(): NeoChartsTheme {
   let stored: string | null = null
@@ -352,6 +395,30 @@ export function createHost(element: HTMLElement): {
       alerts = alerts.filter((a) => a.alertId !== alertId)
       dispatch('alerts', alerts)
       feedback('Alert deleted')
+    },
+
+    loadScripts: () => Promise.resolve(JSON.stringify(readScripts())),
+    saveScript: (script) => {
+      const incoming = JSON.parse(script) as Partial<SavedScript>
+      const scripts = readScripts()
+      const idx = scripts.findIndex((s) => s.id === incoming.id)
+      if (idx < 0 && scripts.length >= MAX_SCRIPTS) {
+        return Promise.reject(new Error(`You can save up to ${MAX_SCRIPTS} scripts.`))
+      }
+      const saved: SavedScript = {
+        id: incoming.id ?? crypto.randomUUID(),
+        name: incoming.name ?? '',
+        source: incoming.source ?? '',
+        updatedAt: Date.now(),
+      }
+      if (idx < 0) scripts.push(saved)
+      else scripts[idx] = saved
+      writeScripts(scripts)
+      return Promise.resolve(JSON.stringify(saved))
+    },
+    deleteScript: (scriptId) => {
+      writeScripts(readScripts().filter((s) => s.id !== scriptId))
+      return Promise.resolve()
     },
 
     oiAnalysis: (underlyingId) => Promise.resolve(oiAnalysisJson(underlyingId)),
