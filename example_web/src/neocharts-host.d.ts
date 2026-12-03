@@ -51,8 +51,8 @@ export interface NeoChartsMarketTiming {
 
 /**
  * The JSON string `init()` resolves, the same as native.
- * `capabilities`, `homeKey` and `widgetOverrides` are native-only and ignored
- * on web.
+ * Web ignores `capabilities`, `widgetOverrides`, `pnlTab`,
+ * `defaultOrientation` and `defaultLayout`.
  */
 export interface NeoChartsSession {
   /** `exchange` is required: it picks the market timing. */
@@ -96,6 +96,11 @@ export interface NeoChartsSession {
    * `false` turns every shortcut off.
    */
   keyboardShortcuts?: boolean
+  /**
+   * A buy/sell arrow on the candle of each of the symbol's completed orders.
+   * Default `false`.
+   */
+  tradeMarkers?: boolean
   /**
    * Keyed by segment (`EQ`, `FUT`, `OPT`, `CD`, `COM`). `values` must be
    * non-empty and contain `default`; a segment that breaks this, or an
@@ -169,6 +174,24 @@ export interface NeoChartsAlerts {
   deleteAlert(alertId: string): NeoChartsFireAndForget
 }
 
+/**
+ * Saved user scripts. A `SavedScript` is `{"id": string, "name": string,
+ * "source": string, "updatedAt": number}`; the host assigns `id` on create
+ * and sets `updatedAt` (epoch ms) on every save.
+ */
+export interface NeoChartsScripts {
+  /** Every saved script: a JSON array of SavedScript. "[]" for none. */
+  loadScripts(): Promise<string>
+  /**
+   * Create (no `id`) or update (with `id`). Resolves to the saved
+   * SavedScript JSON, carrying its `id`. Reject with an Error whose message
+   * the user should see, e.g. a limit.
+   */
+  saveScript(script: string): Promise<string>
+  /** Resolves once the script is gone. */
+  deleteScript(scriptId: string): Promise<void>
+}
+
 export interface NeoChartsOiAnalytics {
   oiAnalysis(
     underlyingSymbolId: string,
@@ -199,6 +222,15 @@ export interface NeoChartsTopOptions {
   fetchTopOptions(underlyingId: string): Promise<string | null>
 }
 
+export interface NeoChartsTradeHistory {
+  /**
+   * The account's executed orders placed between `timeFrom` and `timeTo`
+   * (epoch ms, both inclusive), as a JSON array in the `neocharts:orders`
+   * payload shape. Turns on Past Trades in bar replay.
+   */
+  tradeHistory(timeFrom: number, timeTo: number): Promise<string | null>
+}
+
 export interface NeoChartsClose {
   onClose(): void
 }
@@ -207,10 +239,12 @@ export interface NeoChartsClose {
 export type NeoChartsHostObject = NeoChartsHost &
   Partial<NeoChartsOco> &
   Partial<NeoChartsAlerts> &
+  Partial<NeoChartsScripts> &
   Partial<NeoChartsOiAnalytics> &
   Partial<NeoChartsIntradayAnalytics> &
   Partial<NeoChartsFunds> &
   Partial<NeoChartsTopOptions> &
+  Partial<NeoChartsTradeHistory> &
   Partial<NeoChartsClose>
 
 /**
