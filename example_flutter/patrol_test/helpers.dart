@@ -49,7 +49,7 @@ Future<void> waitUntilAbsent(
 
 class _AllFeaturesRuntime implements LicenseRuntime {
   @override
-  Stream<Set<String>?> start() => Stream.value(const {'*'});
+  Stream<Set<String>> start() => Stream.value(const {'*'});
 }
 
 // The example app ships no neocharts-key.json, so the real license check
