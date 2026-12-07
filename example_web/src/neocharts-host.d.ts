@@ -66,7 +66,7 @@ export interface NeoChartsSession {
   marketTimings: { [exchange: string]: NeoChartsMarketTiming }
   isMarketOrderSupported?: boolean
   /**
-   * The interval picker's chips, as TradingView resolutions: `"1"`, `"5"`,
+   * The interval picker's chips, as resolution strings: `"1"`, `"5"`,
    * `"60"` (minutes), `"1D"`, `"1W"`, `"1M"`. Absent or empty shows none.
    */
   supportedResolutions?: string[]
@@ -81,11 +81,21 @@ export interface NeoChartsSession {
   /** An order, SL or target tag's close button cancels with no confirm. */
   directCancel?: boolean
   /**
+   * The position tag's Exit Mkt, when a GTT pair covers the position, cancels
+   * that pair and exits with no prompt.
+   */
+  directExitOco?: boolean
+  /**
    * The stop-loss / target pad shows only Trigger, with no Price field. A leg
    * placed from it, or whose trigger the user changes in a modify, is sent
    * with `price` equal to `triggerPrice`; an untouched leg is re-sent as it was.
    */
   slTpTriggerOnly?: boolean
+  /**
+   * Keyboard shortcuts on the focused chart. Default `true`;
+   * `false` turns every shortcut off.
+   */
+  keyboardShortcuts?: boolean
   /**
    * Keyed by segment (`EQ`, `FUT`, `OPT`, `CD`, `COM`). `values` must be
    * non-empty and contain `default`; a segment that breaks this, or an
