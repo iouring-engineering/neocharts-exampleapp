@@ -45,16 +45,42 @@ interface SavedScript {
   updatedAt: number
 }
 
+const MA_CROSS = `//@version=6
+indicator("MA Cross", overlay = true)
+fastLength = input.int(9, "Fast", minval = 1)
+slowLength = input.int(21, "Slow", minval = 1)
+fast = ta.sma(close, fastLength)
+slow = ta.sma(close, slowLength)
+plot(fast, "Fast", color = color.blue)
+plot(slow, "Slow", color = color.orange)
+plotshape(ta.crossover(fast, slow), "Cross", shape.triangleup, location.belowbar, color.green)
+`
+
 const RSI_BANDS = `//@version=6
 indicator("RSI Bands", overlay = false, precision = 2)
 len = input.int(14, "Length", minval = 1)
 src = input.source(close, "Source")
 r = ta.rsi(src, len)
 plot(r, "RSI", color = color.purple)
-hline(70, "Upper", color = color.red)
-hline(30, "Lower", color = color.green)`
+h70 = hline(70, "Upper", color = color.red)
+h30 = hline(30, "Lower", color = color.green)
+fill(h70, h30, #9C27B01A, "Band")
+`
 
-/** The stored scripts, seeding "RSI Bands" when nothing is stored yet. */
+const MACD_HISTOGRAM = `//@version=6
+indicator("MACD Histogram", "MACD", overlay = false)
+fast = input.int(12, "Fast", minval = 1)
+slow = input.int(26, "Slow", minval = 1)
+signalLength = input.int(9, "Signal", minval = 1)
+[macdLine, signalLine, hist] = ta.macd(close, fast, slow, signalLength)
+histColor = hist >= 0 ? (hist > hist[1] ? #26A69A : #B2DFDB) : (hist < hist[1] ? #FF5252 : #FFCDD2)
+plot(hist, "Histogram", color = histColor, style = plot.style_columns)
+plot(macdLine, "MACD", color = #2962FF)
+plot(signalLine, "Signal", color = #FF6D00)
+hline(0, "Zero", color = #787B86)
+`
+
+/** The stored scripts, seeding the 3 sample scripts when nothing is stored yet. */
 function readScripts(): SavedScript[] {
   try {
     const raw = localStorage.getItem(SCRIPTS_STORAGE_KEY)
@@ -62,8 +88,11 @@ function readScripts(): SavedScript[] {
   } catch {
     // Blocked or corrupt storage: start again from the seed.
   }
-  const seeded = [
-    { id: crypto.randomUUID(), name: 'RSI Bands', source: RSI_BANDS, updatedAt: Date.now() },
+  const now = Date.now()
+  const seeded: SavedScript[] = [
+    { id: crypto.randomUUID(), name: 'MA Cross', source: MA_CROSS, updatedAt: now },
+    { id: crypto.randomUUID(), name: 'RSI Bands', source: RSI_BANDS, updatedAt: now },
+    { id: crypto.randomUUID(), name: 'MACD Histogram', source: MACD_HISTOGRAM, updatedAt: now },
   ]
   writeScripts(seeded)
   return seeded
