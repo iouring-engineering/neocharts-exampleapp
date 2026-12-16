@@ -142,12 +142,15 @@ class NeoChartsRepository
   /// Open around the clock, so the demo streams at any hour.
   @override
   final Map<String, MarketTiming> marketTimings = {
-    'NSE': MarketTiming(
-      timezone: 'Asia/Kolkata',
-      sessions: List.generate(7, (_) => [SessionTime.fromRange('0000-2359')]),
-      holidays: const {},
-      special: const {},
-    ),
+    for (final exchange in const ['NSE', 'MCX'])
+      exchange: MarketTiming(
+        timezone: 'Asia/Kolkata',
+        sessions: List.generate(7, (_) => [
+          SessionTime.fromRange('0000-2359'),
+        ]),
+        holidays: const {},
+        special: const {},
+      ),
   };
 
   /// NIFTY and BANKNIFTY are indices, as on a real host, so the chart
@@ -158,6 +161,22 @@ class NeoChartsRepository
   late final List<SymbolInfo> indexSymbols = [
     if (spotsAreIndices) ...[_symbols['NIFTY']!, _symbols['BANKNIFTY']!],
     ..._parsed(_dataSource.indexSymbols),
+  ];
+
+  /// The symbol search popup's default-list tabs, in place of the flat
+  /// [indexSymbols] list.
+  List<SymbolSegmentTab> get symbolSegments => [
+    SymbolSegmentTab(key: 'index', label: 'Index', symbols: indexSymbols),
+    SymbolSegmentTab(
+      key: 'commodity',
+      label: 'Commodity',
+      symbols: _parsed(_dataSource.commoditySymbols),
+    ),
+    SymbolSegmentTab(
+      key: 'stocks',
+      label: 'Stocks',
+      symbols: _parsed(_dataSource.stockSymbols),
+    ),
   ];
 
   @override

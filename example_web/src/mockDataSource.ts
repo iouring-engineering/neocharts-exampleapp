@@ -68,6 +68,7 @@ interface Fixture {
   optionChain: SymbolInfo[]
   futureSymbols: SymbolInfo[]
   indexSymbols: SymbolInfo[]
+  commoditySymbols: SymbolInfo[]
   equitySymbols: SymbolInfo[]
   basePrices: Record<string, number>
   topOptionsByUnderlying: Record<string, TopOption[]>
@@ -80,6 +81,7 @@ const REQUIRED_KEYS: (keyof Fixture)[] = [
   'optionChain',
   'futureSymbols',
   'indexSymbols',
+  'commoditySymbols',
   'equitySymbols',
   'basePrices',
   'topOptionsByUnderlying',
@@ -245,20 +247,33 @@ export function formatOrdTime(offsetMinutes: number): string {
 export const indexSymbols = (): SymbolInfo[] => data().indexSymbols
 
 /**
- * The `init()` session: `session.json` plus the resolved initial symbol and
- * the index symbols.
+ * The symbol search popup's default-list tabs: the same groups the fixture
+ * keys its underlyings by.
+ */
+function symbolSegments(): { key: string; label: string; symbols: SymbolInfo[] }[] {
+  const { indexSymbols, commoditySymbols, equitySymbols } = data()
+  return [
+    { key: 'index', label: 'Index', symbols: indexSymbols },
+    { key: 'commodity', label: 'Commodity', symbols: commoditySymbols },
+    { key: 'stocks', label: 'Stocks', symbols: equitySymbols },
+  ]
+}
+
+/**
+ * The `init()` session: `session.json` plus the resolved initial symbol,
+ * the index symbols and the search popup's segment tabs.
  */
 export function sessionJson(): string {
   const { indexSymbols } = data()
   const { initialSymbolId, ...rest } = session as SessionFixture
   const initialSymbol = anySymbolByID(initialSymbolId)
   if (!initialSymbol) throw new Error(`session.json: unknown initialSymbolId ${initialSymbolId}`)
-  return JSON.stringify({ ...rest, initialSymbol, indexSymbols })
+  return JSON.stringify({ ...rest, initialSymbol, indexSymbols, symbolSegments: symbolSegments() })
 }
 
 // The underlyings themselves -- entries with no `undID` of their own.
 function underlyingCandidates(): SymbolInfo[] {
-  return [...data().indexSymbols, ...data().equitySymbols]
+  return [...data().indexSymbols, ...data().commoditySymbols, ...data().equitySymbols]
 }
 
 // Any symbol in the fixture's full universe, by id -- unlike symbolByID
@@ -266,6 +281,7 @@ function underlyingCandidates(): SymbolInfo[] {
 function anySymbolByID(id: string): SymbolInfo | undefined {
   return [
     ...data().indexSymbols,
+    ...data().commoditySymbols,
     ...data().equitySymbols,
     ...data().optionChain,
     ...data().futureSymbols,
@@ -341,6 +357,7 @@ export function searchSymbols(query: string): string {
     ...data().optionChain,
     ...data().futureSymbols,
     ...data().indexSymbols,
+    ...data().commoditySymbols,
     ...data().equitySymbols,
   ]
   const matches = universe.filter(
@@ -532,7 +549,13 @@ const DEPTH_LEVELS = 5
 
 function tickSizeFor(symbolId: string): number {
   const f = data()
-  const all = [...f.indexSymbols, ...f.optionChain, ...f.futureSymbols, ...f.equitySymbols]
+  const all = [
+    ...f.indexSymbols,
+    ...f.commoditySymbols,
+    ...f.optionChain,
+    ...f.futureSymbols,
+    ...f.equitySymbols,
+  ]
   return all.find((s) => s.id === symbolId)?.tickSize || 0.05
 }
 
