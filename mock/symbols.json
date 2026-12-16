@@ -2209,6 +2209,44 @@
       "segment": "EQ"
     }
   ],
+  "commoditySymbols": [
+    {
+      "id": "GOLD",
+      "name": "GOLD",
+      "lotSize": 100,
+      "precision": 2,
+      "tickSize": 0.05,
+      "exchange": "MCX",
+      "segment": "COM"
+    },
+    {
+      "id": "SILVER",
+      "name": "SILVER",
+      "lotSize": 30,
+      "precision": 2,
+      "tickSize": 0.05,
+      "exchange": "MCX",
+      "segment": "COM"
+    },
+    {
+      "id": "CRUDEOIL",
+      "name": "CRUDE OIL",
+      "lotSize": 100,
+      "precision": 2,
+      "tickSize": 0.05,
+      "exchange": "MCX",
+      "segment": "COM"
+    },
+    {
+      "id": "NATURALGAS",
+      "name": "NATURAL GAS",
+      "lotSize": 1250,
+      "precision": 2,
+      "tickSize": 0.05,
+      "exchange": "MCX",
+      "segment": "COM"
+    }
+  ],
   "equitySymbols": [
     {
       "id": "RELIANCE",
@@ -2266,6 +2304,10 @@
     "HDFCBANK": 1680.0,
     "ICICIBANK": 1240.0,
     "INDIAVIX": 13.5,
+    "GOLD": 72500.0,
+    "SILVER": 86000.0,
+    "CRUDEOIL": 6450.0,
+    "NATURALGAS": 210.5,
     "NIFTY28DEC2722000CE": 854.25,
     "NIFTY28DEC2722000PE": 254.25,
     "NIFTY28DEC2722050CE": 828.7,

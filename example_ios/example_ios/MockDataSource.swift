@@ -70,6 +70,7 @@ final class MockDataSource {
     private let optionRows: [Row]
     private let futureRows: [Row]
     private let indexRows: [Row]
+    private let commodityRows: [Row]
     private let equityRows: [Row]
     private let basePrices: Row
     private let byId: [String: Row]
@@ -93,7 +94,7 @@ final class MockDataSource {
         }
 
         let required = [
-            "optionChain", "futureSymbols", "indexSymbols", "equitySymbols",
+            "optionChain", "futureSymbols", "indexSymbols", "commoditySymbols", "equitySymbols",
             "basePrices", "topOptionsByUnderlying",
         ]
         for key in required where symbols[key] == nil {
@@ -106,9 +107,10 @@ final class MockDataSource {
         optionRows = symbols["optionChain"] as! [Row]
         futureRows = symbols["futureSymbols"] as! [Row]
         indexRows = symbols["indexSymbols"] as! [Row]
+        commodityRows = symbols["commoditySymbols"] as! [Row]
         equityRows = symbols["equitySymbols"] as! [Row]
         basePrices = symbols["basePrices"] as! Row
-        byId = (optionRows + futureRows + equityRows + indexRows).reduce(into: [:]) { map, row in
+        byId = (optionRows + futureRows + equityRows + indexRows + commodityRows).reduce(into: [:]) { map, row in
             map[row["id"] as! String] = row
         }
     }
@@ -122,7 +124,7 @@ final class MockDataSource {
     // -------------------------------------------------------------------
 
     /// session.json with `initialSymbolId` resolved into `initialSymbol`, plus
-    /// the index symbols.
+    /// the index symbols and the symbol search popup's segment tabs.
     func session() -> Row {
         let initialId = sessionFixture["initialSymbolId"] as! String
         guard let initial = symbol(initialId) else {
@@ -132,7 +134,17 @@ final class MockDataSource {
         session.removeValue(forKey: "initialSymbolId")
         session["initialSymbol"] = initial
         session["indexSymbols"] = indexRows
+        session["symbolSegments"] = symbolSegments()
         return session
+    }
+
+    /// The symbol search popup's default-list tabs, in the fixture's own groups.
+    private func symbolSegments() -> [Row] {
+        [
+            ["key": "index", "label": "Index", "symbols": indexRows],
+            ["key": "commodity", "label": "Commodity", "symbols": commodityRows],
+            ["key": "stocks", "label": "Stocks", "symbols": equityRows],
+        ]
     }
 
     func symbol(_ id: String) -> Row? { byId[id] }
@@ -141,7 +153,7 @@ final class MockDataSource {
     func underlyingOf(_ symbolId: String) -> Row {
         guard let symbol = byId[symbolId] else { return ["id": symbolId] }
         guard let undId = symbol["undID"] as? String else { return symbol }
-        return (indexRows + equityRows).first { $0["id"] as? String == undId } ?? symbol
+        return (indexRows + commodityRows + equityRows).first { $0["id"] as? String == undId } ?? symbol
     }
 
     func optionChain(_ underlyingId: String) -> [Row] {
@@ -155,7 +167,7 @@ final class MockDataSource {
     func searchSymbols(_ query: String) -> [Row] {
         let keyword = query.trimmingCharacters(in: .whitespaces).lowercased()
         if keyword.isEmpty { return [] }
-        return (optionRows + futureRows + indexRows + equityRows).filter {
+        return (optionRows + futureRows + indexRows + commodityRows + equityRows).filter {
             ($0["name"] as? String ?? "").lowercased().contains(keyword) ||
                 ($0["id"] as? String ?? "").lowercased().contains(keyword)
         }

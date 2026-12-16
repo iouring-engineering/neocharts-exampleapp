@@ -91,6 +91,7 @@ class MockChartDataSource {
       for (final und in _underlyings) ..._chains[und.id]!,
       for (final und in _underlyings) ..._futures[und.id]!,
       ...indexSymbols,
+      ...commoditySymbols,
       ..._namedEquities(),
       ...generateEquitySymbols(),
     ];
@@ -214,6 +215,51 @@ class MockChartDataSource {
       'segment': 'EQ',
     },
   ];
+
+  /// The symbol search popup's "Commodity" tab, via
+  /// `NeoChartsRepository.symbolSegments`.
+  final List<Map<String, dynamic>> commoditySymbols = const [
+    {
+      'id': 'GOLD',
+      'name': 'GOLD',
+      'lotSize': 100,
+      'precision': precision,
+      'tickSize': tickSize,
+      'exchange': 'MCX',
+      'segment': 'COM',
+    },
+    {
+      'id': 'SILVER',
+      'name': 'SILVER',
+      'lotSize': 30,
+      'precision': precision,
+      'tickSize': tickSize,
+      'exchange': 'MCX',
+      'segment': 'COM',
+    },
+    {
+      'id': 'CRUDEOIL',
+      'name': 'CRUDE OIL',
+      'lotSize': 100,
+      'precision': precision,
+      'tickSize': tickSize,
+      'exchange': 'MCX',
+      'segment': 'COM',
+    },
+    {
+      'id': 'NATURALGAS',
+      'name': 'NATURAL GAS',
+      'lotSize': 1250,
+      'precision': precision,
+      'tickSize': tickSize,
+      'exchange': 'MCX',
+      'segment': 'COM',
+    },
+  ];
+
+  /// The symbol search popup's "Stocks" tab, via
+  /// `NeoChartsRepository.symbolSegments`.
+  List<Map<String, dynamic>> get stockSymbols => _namedEquities();
 
   List<Map<String, dynamic>> _namedEquities() {
     const names = {
