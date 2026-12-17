@@ -145,9 +145,7 @@ class NeoChartsRepository
     for (final exchange in const ['NSE', 'MCX'])
       exchange: MarketTiming(
         timezone: 'Asia/Kolkata',
-        sessions: List.generate(7, (_) => [
-          SessionTime.fromRange('0000-2359'),
-        ]),
+        sessions: List.generate(7, (_) => [SessionTime.fromRange('0000-2359')]),
         holidays: const {},
         special: const {},
       ),
@@ -479,6 +477,173 @@ class NeoChartsRepository
     'triggerPrice': triggerPrice,
     'symbol': _dataSource.symbolForId(symbolId),
   };
+
+  // ---------------------------------------------------------------------------
+  // Trade history
+  // ---------------------------------------------------------------------------
+
+  /// Executed orders placed between [start] and [end], both inclusive: the
+  /// `tradeHistory` capability that fills Past Trades in bar replay. The
+  /// trades are offsets back from now (the same set as `apps/mock/orders.json`),
+  /// so they always land inside the recent candles.
+  Future<List<Order>> tradeHistory(DateTime start, DateTime end) async {
+    final now = DateTime.now();
+    final orders = <Order>[];
+
+    for (final (index, trade) in _tradeHistory.indexed) {
+      final placedAt = now.subtract(Duration(minutes: trade.minutesAgo));
+
+      if (placedAt.isBefore(start) || placedAt.isAfter(end)) continue;
+
+      orders.add(
+        Order.fromJson({
+          'orderID': 'TH${(index + 1).toString().padLeft(3, '0')}',
+          'type': trade.type,
+          'orderAction': trade.action,
+          'productType': trade.productType,
+          'avgPrice': trade.price,
+          'price': trade.price,
+          'netQty': trade.qty,
+          'fillQty': trade.qty,
+          'ordTime': formatDateTime(placedAt),
+          'orderStatus': 'completed',
+          'triggerPrice': 0,
+          'symbol': _dataSource.symbolForId(trade.symbolId),
+        }),
+      );
+    }
+
+    return orders;
+  }
+
+  static const _tradeHistory = <_PastTrade>[
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'buy',
+      'market',
+      'intraday',
+      22585.5,
+      75,
+      300,
+    ),
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'sell',
+      'limit',
+      'intraday',
+      22612.0,
+      75,
+      215,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722600CE',
+      'buy',
+      'limit',
+      'intraday',
+      448.5,
+      65,
+      1560,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722600CE',
+      'sell',
+      'market',
+      'intraday',
+      471.25,
+      65,
+      1495,
+    ),
+    _PastTrade(
+      'BANKNIFTY28DEC27FUT',
+      'sell',
+      'limit',
+      'intraday',
+      48310.0,
+      30,
+      1880,
+    ),
+    _PastTrade(
+      'BANKNIFTY28DEC27FUT',
+      'buy',
+      'market',
+      'intraday',
+      48244.5,
+      30,
+      1810,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722500PE',
+      'buy',
+      'limit',
+      'normal',
+      441.0,
+      65,
+      2950,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722500PE',
+      'sell',
+      'limit',
+      'normal',
+      458.7,
+      65,
+      2870,
+    ),
+    _PastTrade(
+      'RELIANCE28DEC27FUT',
+      'buy',
+      'market',
+      'intraday',
+      2936.0,
+      250,
+      4400,
+    ),
+    _PastTrade(
+      'RELIANCE28DEC27FUT',
+      'sell',
+      'limit',
+      'intraday',
+      2951.5,
+      250,
+      4325,
+    ),
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'sell',
+      'market',
+      'intraday',
+      22640.0,
+      75,
+      5800,
+    ),
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'buy',
+      'limit',
+      'intraday',
+      22598.25,
+      75,
+      5735,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722700CE',
+      'buy',
+      'market',
+      'intraday',
+      447.0,
+      65,
+      7200,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722700CE',
+      'sell',
+      'limit',
+      'intraday',
+      439.5,
+      65,
+      7130,
+    ),
+  ];
 
   // ---------------------------------------------------------------------------
   // OCO (GTT)
@@ -1074,4 +1239,26 @@ class NeoChartsRepository
       ActionFeedback(sentiment: sentiment, message: message),
     );
   }
+}
+
+/// One executed trade of [NeoChartsRepository.tradeHistory], placed
+/// [minutesAgo] minutes before the call.
+class _PastTrade {
+  const _PastTrade(
+    this.symbolId,
+    this.action,
+    this.type,
+    this.productType,
+    this.price,
+    this.qty,
+    this.minutesAgo,
+  );
+
+  final String symbolId;
+  final String action;
+  final String type;
+  final String productType;
+  final double price;
+  final int qty;
+  final int minutesAgo;
 }

@@ -37,6 +37,17 @@ export interface NeoChartsSymbol {
   trdUnit?: string
 }
 
+/**
+ * One tab of the symbol search popup's segmented default list (e.g.
+ * "Index", "Commodity", "Stocks"). `key` is a stable id, never shown, so a
+ * renamed or localized `label` never disturbs anything keyed on it.
+ */
+export interface NeoChartsSymbolSegment {
+  key: string
+  label: string
+  symbols: NeoChartsSymbol[]
+}
+
 /** One exchange's trading calendar, in its own time zone. */
 export interface NeoChartsMarketTiming {
   /** An IANA zone, e.g. `Asia/Kolkata`. */
@@ -51,8 +62,8 @@ export interface NeoChartsMarketTiming {
 
 /**
  * The JSON string `init()` resolves, the same as native.
- * `capabilities`, `homeKey` and `widgetOverrides` are native-only and ignored
- * on web.
+ * Web ignores `capabilities`, `pnlTab`, `defaultOrientation` and
+ * `defaultLayout`.
  */
 export interface NeoChartsSession {
   /** `exchange` is required: it picks the market timing. */
@@ -97,6 +108,52 @@ export interface NeoChartsSession {
    */
   keyboardShortcuts?: boolean
   /**
+   * A buy/sell arrow on the candle of each of the symbol's completed orders.
+   * Default `false`.
+   */
+  tradeMarkers?: boolean
+  /**
+   * Shows the bar replay button. Default `false`; `true` offers replay when
+   * the license also includes it.
+   */
+  replayChartEnabled?: boolean
+  /**
+   * Shows the right dock's Option Chain button. Default `true`; `false` hides
+   * it, though a click on a tile's name still opens the option chain there.
+   */
+  showOptionChainInDock?: boolean
+  /**
+   * Shows the right dock's Alerts button. Default `true`; `false` hides it.
+   */
+  showAlertsInDock?: boolean
+  /**
+   * Shows the terminal's bottom "My Account" pane (Positions, Orders, GTT
+   * Orders). Default `true`; `false` hides it and the tile grid takes its
+   * height.
+   */
+  showMyAccount?: boolean
+  /**
+   * The layout the terminal opens in until the user picks one (their pick is
+   * saved and wins). Omit for `underlyingCallPut`. `multi` and
+   * `underlyingCallPut` open on two tiles, `callPut` on two, and
+   * `underlyingCallAndPut` / `callUnderlyingPut` on three. Anything but
+   * `multi` needs an option chain and the scalper layout in the license,
+   * else it opens as `multi`.
+   */
+  defaultTerminalLayout?:
+    | 'multi'
+    | 'underlyingCallPut'
+    | 'underlyingCallAndPut'
+    | 'callPut'
+    | 'callUnderlyingPut'
+  /**
+   * The OI Change tab's lookback chips, in order. `minutes: null` is the
+   * full-day window. An entry with non-positive minutes or a blank label, or
+   * a repeat of a window already listed, is skipped. Omit it, or send `[]`,
+   * to hide the row and use Full Day.
+   */
+  oiChangeIntervals?: { minutes: number | null; label: string }[]
+  /**
    * Keyed by segment (`EQ`, `FUT`, `OPT`, `CD`, `COM`). `values` must be
    * non-empty and contain `default`; a segment that breaks this, or an
    * unknown one, is skipped and logged.
@@ -110,17 +167,13 @@ export interface NeoChartsSession {
    * flat default list.
    */
   symbolSegments?: NeoChartsSymbolSegment[]
-}
-
-/**
- * One tab of the symbol search popup's segmented default list (e.g.
- * "Index", "Commodity", "Stocks"). `key` is a stable id, never shown, so a
- * renamed or localized `label` never disturbs anything keyed on it.
- */
-export interface NeoChartsSymbolSegment {
-  key: string
-  label: string
-  symbols: NeoChartsSymbol[]
+  /**
+   * The built-in screens the host replaces with its own; each name must be a
+   * method on the host object (`NeoChartsWidgetOverrides`). Web honors only
+   * `onOpenOptionChain` and `onOpenAlerts`; any other name is ignored. A declared name the host
+   * object lacks is logged, and calls to it fail.
+   */
+  widgetOverrides?: (keyof NeoChartsWidgetOverrides)[]
 }
 
 /** What a fire-and-forget method may return; a rejection is only logged. */
@@ -216,8 +269,37 @@ export interface NeoChartsTopOptions {
   fetchTopOptions(underlyingId: string): Promise<string | null>
 }
 
+export interface NeoChartsTradeHistory {
+  /**
+   * The account's executed orders placed between `timeFrom` and `timeTo`
+   * (epoch ms, both inclusive), as a JSON array in the `neocharts:orders`
+   * payload shape. Turns on Past Trades in bar replay.
+   */
+  tradeHistory(timeFrom: number, timeTo: number): Promise<string | null>
+}
+
 export interface NeoChartsClose {
   onClose(): void
+}
+
+/**
+ * Screens the host can show instead of the chart's own; declare each in the
+ * session's `widgetOverrides`. Web calls only `onOpenOptionChain` and `onOpenAlerts`.
+ */
+export interface NeoChartsWidgetOverrides {
+  /**
+   * Called when a chart's name or the dock's Option Chain button is clicked
+   * (the button uses the active chart). `underlying` is the JSON symbol of
+   * the charted contract's underlying (e.g. NIFTY). Show your option chain,
+   * then resolve the picked contract as a JSON symbol, which that chart loads;
+   * resolve null or blank if the user backs out.
+   */
+  onOpenOptionChain(underlying: string): Promise<string | null>
+  /**
+   * Called when the dock's Alerts button is clicked, instead of opening the
+   * built-in Alerts panel. Show your own alerts screen.
+   */
+  onOpenAlerts(): NeoChartsFireAndForget
 }
 
 /** The host object: the core plus any optional groups. */
@@ -228,7 +310,9 @@ export type NeoChartsHostObject = NeoChartsHost &
   Partial<NeoChartsIntradayAnalytics> &
   Partial<NeoChartsFunds> &
   Partial<NeoChartsTopOptions> &
-  Partial<NeoChartsClose>
+  Partial<NeoChartsTradeHistory> &
+  Partial<NeoChartsClose> &
+  Partial<NeoChartsWidgetOverrides>
 
 /**
  * Pushes: `CustomEvent<string>` (a JSON payload) dispatched ON THE MOUNT
