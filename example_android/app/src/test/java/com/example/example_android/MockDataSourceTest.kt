@@ -94,4 +94,16 @@ class MockDataSourceTest {
         assertNotEquals(first.map { it[2] }, first.map { maxOf(it[1].toDouble(), it[4].toDouble()) })
         assertEquals(to / 60_000 * 60_000, first.last()[0].toLong())
     }
+
+    @Test
+    fun tradeHistoryFiltersByTimeAndCarriesExecutedOrders() {
+        val now = System.currentTimeMillis()
+        val all = data.tradeHistory(0, now)
+        assertTrue(all.isNotEmpty())
+        assertTrue(all.all { it["orderStatus"] == "completed" && it["symbol"] != null && it["ordTime"] != null })
+
+        val lastDay = data.tradeHistory(now - 24 * 60 * 60_000, now)
+        assertTrue(lastDay.size in 1 until all.size)
+        assertEquals(emptyList<Any>(), data.tradeHistory(now + 1, now + 2))
+    }
 }

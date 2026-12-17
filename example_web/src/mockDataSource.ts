@@ -58,6 +58,8 @@ interface SessionFixture {
   storageKey: string
   initialSymbolId: string
   isMarketOrderSupported?: boolean
+  tradeMarkers?: boolean
+  replayChartEnabled?: boolean
   supportedResolutions?: string[]
   nativeResolutions?: string[]
   productTypes?: Record<string, { values: string[]; default: string }>
@@ -73,6 +75,7 @@ interface Fixture {
   basePrices: Record<string, number>
   topOptionsByUnderlying: Record<string, TopOption[]>
   seedOrders: Record<string, unknown>[]
+  tradeHistory?: Record<string, unknown>[]
   seedPositions: Record<string, unknown>[]
   seedOcoOrders: Record<string, unknown>[]
 }
@@ -427,6 +430,21 @@ export const seedOrders = () =>
     }
     return resolved
   })
+// Executed orders placed between `timeFrom` and `timeTo` (epoch ms, both
+// inclusive), for the `tradeHistory` capability that fills Past Trades in bar
+// replay. The fixture's trades are offsets back from now, so they always land
+// inside the recent candles.
+export const tradeHistoryJson = (timeFrom: number, timeTo: number): string =>
+  JSON.stringify(
+    (data().tradeHistory ?? []).flatMap((o) => {
+      const { ordTimeOffsetMinutes, symID, ...rest } = o
+      const offset = ordTimeOffsetMinutes as number
+      const placedAt = Date.now() - offset * 60_000
+      if (placedAt < timeFrom || placedAt > timeTo) return []
+      return [{ ...rest, symbol: symbolByID(symID as string), ordTime: formatOrdTime(offset) }]
+    }),
+  )
+
 // A just-placed order, shaped like a seedOrders row (`Order.fromJson` reads
 // `symbol`, `productType`, `orderStatus`, `ordTime`) from `placeOrder`'s
 // OrderParams JSON.
