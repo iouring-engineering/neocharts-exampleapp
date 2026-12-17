@@ -104,6 +104,23 @@ export interface NeoChartsSession {
   productTypes?: { [segment: string]: { values: string[]; default: string } }
   /** The spot indices; never tradable. Absent or null is none. */
   indexSymbols?: NeoChartsSymbol[]
+  /**
+   * Tabs the symbol search popup's default, empty-query list groups into.
+   * Absent or empty hides the tabs and falls back to `indexSymbols`, the
+   * flat default list.
+   */
+  symbolSegments?: NeoChartsSymbolSegment[]
+}
+
+/**
+ * One tab of the symbol search popup's segmented default list (e.g.
+ * "Index", "Commodity", "Stocks"). `key` is a stable id, never shown, so a
+ * renamed or localized `label` never disturbs anything keyed on it.
+ */
+export interface NeoChartsSymbolSegment {
+  key: string
+  label: string
+  symbols: NeoChartsSymbol[]
 }
 
 /** What a fire-and-forget method may return; a rejection is only logged. */

@@ -40,7 +40,7 @@ class MockDataSource(readFixture: (String) -> String) {
 
     init {
         val required = listOf(
-            "optionChain", "futureSymbols", "indexSymbols", "equitySymbols",
+            "optionChain", "futureSymbols", "indexSymbols", "commoditySymbols", "equitySymbols",
             "basePrices", "topOptionsByUnderlying"
         )
         for (key in required) check(symbols.containsKey(key)) { "symbols.json is missing $key" }
@@ -55,10 +55,11 @@ class MockDataSource(readFixture: (String) -> String) {
     private val optionRows = rows("optionChain")
     private val futureRows = rows("futureSymbols")
     private val indexRows = rows("indexSymbols")
+    private val commodityRows = rows("commoditySymbols")
     private val equityRows = rows("equitySymbols")
     private val basePrices = symbols["basePrices"] as Map<*, *>
 
-    private val allRows = optionRows + futureRows + indexRows + equityRows
+    private val allRows = optionRows + futureRows + indexRows + commodityRows + equityRows
     private val byId: Map<String, Row> = allRows.associateBy { it["id"] as String }
 
     private fun basePrice(id: String): Double = (basePrices[id] as? Number)?.toDouble() ?: 22600.0
@@ -67,12 +68,25 @@ class MockDataSource(readFixture: (String) -> String) {
     // Session and symbol reads
     // -------------------------------------------------------------------
 
-    /** session.json with `initialSymbolId` resolved into `initialSymbol`, plus the index symbols. */
+    /**
+     * session.json with `initialSymbolId` resolved into `initialSymbol`, plus the index symbols
+     * and the symbol search popup's segment tabs.
+     */
     fun session(): Row {
         val initialId = sessionFixture["initialSymbolId"] as String
         val initial = checkNotNull(symbol(initialId)) { "session.json: unknown initialSymbolId $initialId" }
-        return sessionFixture - "initialSymbolId" + ("initialSymbol" to initial) + ("indexSymbols" to indexRows)
+        return sessionFixture - "initialSymbolId" +
+            ("initialSymbol" to initial) +
+            ("indexSymbols" to indexRows) +
+            ("symbolSegments" to symbolSegments())
     }
+
+    /** The symbol search popup's default-list tabs, in the fixture's own groups. */
+    private fun symbolSegments(): List<Row> = listOf(
+        mapOf("key" to "index", "label" to "Index", "symbols" to indexRows),
+        mapOf("key" to "commodity", "label" to "Commodity", "symbols" to commodityRows),
+        mapOf("key" to "stocks", "label" to "Stocks", "symbols" to equityRows),
+    )
 
     fun symbol(id: String): Row? = byId[id]
 
@@ -80,7 +94,7 @@ class MockDataSource(readFixture: (String) -> String) {
     fun underlyingOf(symbolId: String): Row {
         val symbol = byId[symbolId] ?: return mapOf("id" to symbolId)
         val undId = symbol["undID"] as? String ?: return symbol
-        return (indexRows + equityRows).firstOrNull { it["id"] == undId } ?: symbol
+        return (indexRows + commodityRows + equityRows).firstOrNull { it["id"] == undId } ?: symbol
     }
 
     fun optionChain(underlyingId: String): List<Row> = optionRows.filter { it["undID"] == underlyingId }
