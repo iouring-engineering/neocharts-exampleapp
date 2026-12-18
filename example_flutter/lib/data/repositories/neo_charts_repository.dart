@@ -528,7 +528,7 @@ class NeoChartsRepository
   }
 
   @override
-  void placeOttOrder(OTTPlaceOrderRequestParams params) {
+  void placeOttOrder(OTTPlaceOrderParams params) {
     _feedback(ActionSentiment.positive, 'OTT order placed for ${params.symID}');
   }
 
