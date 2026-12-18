@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neocharts_exampleapp/data/repositories/neo_charts_repository.dart';
 import 'package:nxtchart/interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// [stream]'s first event after [act] runs; [replayed] streams (the state
 /// ones) first replay their snapshot, which is skipped.
@@ -299,6 +300,48 @@ void main() {
     });
     testWidgets('a sell OCO (SL below, TP above) is not triggered', (t) async {
       expect(await afterTicks(t, OrderAction.sell, 1, 99999), hasLength(1));
+    });
+  });
+
+  group('scripts', () {
+    late NeoChartsRepository repo;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      repo = NeoChartsRepository(liveDataEnabled: false);
+    });
+
+    tearDown(() => repo.dispose());
+
+    test('the first load seeds the 3 samples, once', () async {
+      final first = await repo.loadScripts();
+
+      expect(first.map((s) => s.name), [
+        'MA Cross',
+        'RSI Bands',
+        'MACD Histogram',
+      ]);
+      expect((await repo.loadScripts()).map((s) => s.id), [
+        for (final s in first) s.id,
+      ]);
+    });
+
+    test('a save creates or updates; a delete removes', () async {
+      final seeded = await repo.loadScripts();
+      final created = await repo.saveScript(
+        const SavedScript(name: 'Mine', source: 'indicator("M")'),
+      );
+      expect(created.id, isNotNull);
+      await repo.saveScript(
+        SavedScript(id: created.id, name: 'Renamed', source: created.source),
+      );
+      await repo.deleteScript(seeded.first.id!);
+
+      expect((await repo.loadScripts()).map((s) => s.name), [
+        'RSI Bands',
+        'MACD Histogram',
+        'Renamed',
+      ]);
     });
   });
 }

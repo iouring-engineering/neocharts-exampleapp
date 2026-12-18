@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:neocharts_exampleapp/data/datasources/mock_chart_data_source.dart';
 import 'package:neocharts_exampleapp/data/datasources/stream_rate.dart';
+import 'package:neocharts_exampleapp/data/repositories/scripts_store.dart';
 import 'package:neocharts_exampleapp/utils/formatting.dart';
 import 'package:nxtchart/interface.dart';
 
@@ -32,7 +33,8 @@ class NeoChartsRepository
         OcoCapability,
         AlertsCapability,
         OiAnalyticsCapability,
-        IntradayAnalyticsCapability {
+        IntradayAnalyticsCapability,
+        ScriptsCapability {
   NeoChartsRepository({
     this.storageKey = 'scalper_chart',
     this.streamRate = StreamRate.r1,
@@ -58,6 +60,18 @@ class NeoChartsRepository
   final int? benchmarkBarCount;
 
   final MockChartDataSource _dataSource = MockChartDataSource();
+
+  /// Saved scripts, for the My scripts tab.
+  final ScriptsStore _scripts = ScriptsStore();
+
+  @override
+  Future<List<SavedScript>> loadScripts() => _scripts.load();
+
+  @override
+  Future<SavedScript> saveScript(SavedScript script) => _scripts.save(script);
+
+  @override
+  Future<void> deleteScript(String scriptId) => _scripts.delete(scriptId);
 
   /// Every symbol, parsed once.
   late final Map<String, SymbolInfo> _symbols = {
