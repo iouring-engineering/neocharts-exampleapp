@@ -14,12 +14,13 @@ final class NeoChartsBridge {
     private static let mountRetries = 30
     private static let mountRetryDelay: TimeInterval = 0.1
     private static let events = ["marketData", "orders", "positions", "actionFeedback", "ocoOrders", "alerts"]
-    private static let capabilities = ["oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "close"]
+    private static let capabilities = ["oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "close", "scripts"]
 
     private let lifecycle: FlutterMethodChannel
     private let data: MockDataSource
     private let homeKey: String?
     private let onClose: () -> Void
+    private let scripts = ScriptsStore()
     private var sinks: [String: FlutterEventSink] = [:]
     private lazy var trading = TradingState(data: data) { [weak self] name, payload in
         self?.push(name, payload)
@@ -216,6 +217,10 @@ final class NeoChartsBridge {
         case "createAlert": try trading.createAlert(json())
         case "modifyAlert": trading.modifyAlert(try json())
         case "deleteAlert": trading.deleteAlert(text("alertId"))
+        // scripts (the SDK sends the script's JSON, and the bare id to delete)
+        case "loadScripts": return scripts.load()
+        case "saveScript": return scripts.save(try json())
+        case "deleteScript": scripts.delete(call.arguments as? String ?? "")
         // oiAnalytics (the fixture has one expiry, so expiries and times are not filtered)
         case "oiAnalysis": return data.oiAnalysis(text("underlyingSymbolId"))
         case "oiChange": return data.oiChange(text("underlyingSymbolId"))
