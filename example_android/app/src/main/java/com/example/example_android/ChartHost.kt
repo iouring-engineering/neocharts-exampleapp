@@ -9,6 +9,10 @@ import io.flutter.embedding.engine.FlutterEngineGroup
 import io.flutter.embedding.engine.dart.DartExecutor
 
 internal const val ENGINE_ID = "chart_engine"
+private const val SCRIPTS_PREFS = "neocharts_example"
+
+// The same key the web example uses in localStorage.
+private const val SCRIPTS_KEY = "neocharts.example.scripts"
 
 /**
  * The process's one chart: engine, bridge and lifecycle callback. MainActivity
@@ -31,6 +35,12 @@ class ChartHost private constructor(app: Application) : Application.ActivityLife
                 engine.dartExecutor.binaryMessenger,
                 MockDataSource.fromRawResources(app),
                 BuildConfig.NEOCHARTS_HOME_KEY,
+                app.getSharedPreferences(SCRIPTS_PREFS, Application.MODE_PRIVATE).let { prefs ->
+                    ScriptsStore(
+                        read = { prefs.getString(SCRIPTS_KEY, null) },
+                        write = { prefs.edit().putString(SCRIPTS_KEY, it).apply() },
+                    )
+                },
                 // `onClose` arrives on the engine, not an Activity.
                 onClose = { screens.active?.finish() },
             )

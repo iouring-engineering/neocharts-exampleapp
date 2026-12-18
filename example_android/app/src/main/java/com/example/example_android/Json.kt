@@ -14,6 +14,8 @@ object Json {
     @Suppress("UNCHECKED_CAST")
     fun parseObject(text: String): Map<String, Any?> = plain(JSONTokener(text).nextValue()) as Map<String, Any?>
 
+    fun parseArray(text: String): List<Any?> = plain(JSONTokener(text).nextValue()) as List<Any?>
+
     fun stringify(value: Any?): String = checkNotNull(JSONObject.wrap(value)) { "not JSON: $value" }.toString()
 
     private fun plain(value: Any?): Any? = when (value) {

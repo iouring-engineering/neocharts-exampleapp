@@ -20,6 +20,7 @@ class NeoChartsBridge(
     messenger: BinaryMessenger,
     private val data: MockDataSource,
     private val homeKey: String,
+    private val scripts: ScriptsStore,
     private val onClose: () -> Unit,
 ) {
     private val lifecycle = MethodChannel(messenger, "neocharts/lifecycle")
@@ -154,6 +155,10 @@ class NeoChartsBridge(
                 "createAlert" -> { trading.createAlert(call.json()); null }
                 "modifyAlert" -> { trading.modifyAlert(call.json()); null }
                 "deleteAlert" -> { trading.deleteAlert(call.text("alertId")); null }
+                // scripts (the SDK sends the script's JSON, and the bare id to delete)
+                "loadScripts" -> scripts.load()
+                "saveScript" -> scripts.save(call.arguments as String)
+                "deleteScript" -> { scripts.delete(call.arguments as String); null }
                 // oiAnalytics (the fixture has one expiry, so expiries and times are not filtered)
                 "oiAnalysis" -> data.oiAnalysis(call.text("underlyingSymbolId"))?.let(Json::stringify)
                 "oiChange" -> data.oiChange(call.text("underlyingSymbolId"))?.let(Json::stringify)
@@ -191,7 +196,7 @@ class NeoChartsBridge(
 
 private const val MOUNT_RETRIES = 30
 private const val MOUNT_RETRY_MS = 100L
-private val CAPABILITIES = listOf("oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "close")
+private val CAPABILITIES = listOf("oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "close", "scripts")
 
 /**
  * One `mount` call through [invoke]. A just-warmed engine may not have
