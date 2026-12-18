@@ -7,14 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		B45DB532A44032722A66B069 /* Pods_example_ios.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 67BEBB679B27FD0FE9A80BD9 /* Pods_example_ios.framework */; };
+		AA4E1C0D2F00000000000003 /* FlutterNativeIntegration in Frameworks */ = {isa = PBXBuildFile; productRef = AA4E1C0D2F00000000000002 /* FlutterNativeIntegration */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		1BAF1D202EE2F21500EBB7C8 /* example_ios.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = example_ios.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		560A5DC19686B70E1E29859C /* Pods-example_ios.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-example_ios.release.xcconfig"; path = "Target Support Files/Pods-example_ios/Pods-example_ios.release.xcconfig"; sourceTree = "<group>"; };
-		67BEBB679B27FD0FE9A80BD9 /* Pods_example_ios.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_example_ios.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		E99409B07F3BBA7EB1A5EA8B /* Pods-example_ios.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-example_ios.debug.xcconfig"; path = "Target Support Files/Pods-example_ios/Pods-example_ios.debug.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -43,28 +40,18 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B45DB532A44032722A66B069 /* Pods_example_ios.framework in Frameworks */,
+				AA4E1C0D2F00000000000003 /* FlutterNativeIntegration in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		0346E862B60D6F238FA459D7 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				67BEBB679B27FD0FE9A80BD9 /* Pods_example_ios.framework */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
 		1BAF1D172EE2F21500EBB7C8 = {
 			isa = PBXGroup;
 			children = (
 				1BAF1D222EE2F21500EBB7C8 /* example_ios */,
 				1BAF1D212EE2F21500EBB7C8 /* Products */,
-				AD501EF423EDE0482632C4A3 /* Pods */,
-				0346E862B60D6F238FA459D7 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -76,15 +63,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		AD501EF423EDE0482632C4A3 /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				E99409B07F3BBA7EB1A5EA8B /* Pods-example_ios.debug.xcconfig */,
-				560A5DC19686B70E1E29859C /* Pods-example_ios.release.xcconfig */,
-			);
-			path = Pods;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -92,13 +70,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1BAF1D332EE2F21600EBB7C8 /* Build configuration list for PBXNativeTarget "example_ios" */;
 			buildPhases = (
-				E1026CEBF6D968B23317F380 /* [CP] Check Pods Manifest.lock */,
-				FD0BA2E62C115C27F0EFF94C /* [CP-User] Run Flutter Build nxtchart Script */,
 				1BAF1D1C2EE2F21500EBB7C8 /* Sources */,
 				1BAF1D1D2EE2F21500EBB7C8 /* Frameworks */,
 				1BAF1D1E2EE2F21500EBB7C8 /* Resources */,
-				6F00CEACA2E5B6FA3EC73479 /* [CP] Embed Pods Frameworks */,
-				6079116BF8923277A0A3CB54 /* [CP-User] Embed Flutter Build nxtchart Script */,
+				AA4E1C0D2F00000000000004 /* Flutter Assemble */,
 			);
 			buildRules = (
 			);
@@ -108,6 +83,9 @@
 				1BAF1D222EE2F21500EBB7C8 /* example_ios */,
 			);
 			name = example_ios;
+			packageProductDependencies = (
+				AA4E1C0D2F00000000000002 /* FlutterNativeIntegration */,
+			);
 			productName = example_ios;
 			productReference = 1BAF1D202EE2F21500EBB7C8 /* example_ios.app */;
 			productType = "com.apple.product-type.application";
@@ -136,6 +114,9 @@
 			);
 			mainGroup = 1BAF1D172EE2F21500EBB7C8;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AA4E1C0D2F00000000000001 /* XCLocalSwiftPackageReference "../../build/ios/SwiftPackages/FlutterNativeIntegration" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1BAF1D212EE2F21500EBB7C8 /* Products */;
 			projectDirPath = "";
@@ -157,64 +138,25 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		6079116BF8923277A0A3CB54 /* [CP-User] Embed Flutter Build nxtchart Script */ = {
+		AA4E1C0D2F00000000000004 /* Flutter Assemble */ = {
 			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			name = "[CP-User] Embed Flutter Build nxtchart Script";
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -e\nset -u\nsource \"${SRCROOT}/../../.ios/Flutter/flutter_export_environment.sh\"\nexport VERBOSE_SCRIPT_LOGGING=1 && \"$FLUTTER_ROOT\"/packages/flutter_tools/bin/xcode_backend.sh embed_and_thin";
-		};
-		6F00CEACA2E5B6FA3EC73479 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-example_ios/Pods-example_ios-frameworks-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-example_ios/Pods-example_ios-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-example_ios/Pods-example_ios-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		E1026CEBF6D968B23317F380 /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
+				"$(FLUTTER_SWIFT_PACKAGE_OUTPUT)/Scripts/FlutterAssembleInputs.xcfilelist",
 			);
 			inputPaths = (
-				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
-				"${PODS_ROOT}/Manifest.lock",
 			);
-			name = "[CP] Check Pods Manifest.lock";
+			name = "Flutter Assemble";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-example_ios-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-		FD0BA2E62C115C27F0EFF94C /* [CP-User] Run Flutter Build nxtchart Script */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			name = "[CP-User] Run Flutter Build nxtchart Script";
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -e\nset -u\nsource \"${SRCROOT}/../../.ios/Flutter/flutter_export_environment.sh\"\nexport VERBOSE_SCRIPT_LOGGING=1 && \"$FLUTTER_ROOT\"/packages/flutter_tools/bin/xcode_backend.sh build";
+			shellScript = "/bin/sh \"$FLUTTER_SWIFT_PACKAGE_OUTPUT/Scripts/flutter_integration.sh\" assemble\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -231,13 +173,14 @@
 /* Begin XCBuildConfiguration section */
 		1BAF1D342EE2F21600EBB7C8 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = E99409B07F3BBA7EB1A5EA8B /* Pods-example_ios.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FLUTTER_APPLICATION_PATH = "$(SRCROOT)/../..";
+				FLUTTER_SWIFT_PACKAGE_OUTPUT = "$(SRCROOT)/../../build/ios/SwiftPackages";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = example_ios/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -264,13 +207,14 @@
 		};
 		1BAF1D352EE2F21600EBB7C8 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 560A5DC19686B70E1E29859C /* Pods-example_ios.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FLUTTER_APPLICATION_PATH = "$(SRCROOT)/../..";
+				FLUTTER_SWIFT_PACKAGE_OUTPUT = "$(SRCROOT)/../../build/ios/SwiftPackages";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = example_ios/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -415,6 +359,20 @@
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AA4E1C0D2F00000000000001 /* XCLocalSwiftPackageReference "../../build/ios/SwiftPackages/FlutterNativeIntegration" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../build/ios/SwiftPackages/FlutterNativeIntegration;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AA4E1C0D2F00000000000002 /* FlutterNativeIntegration */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FlutterNativeIntegration;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCConfigurationList section */
 		1BAF1D1B2EE2F21500EBB7C8 /* Build configuration list for PBXProject "example_ios" */ = {

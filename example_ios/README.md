@@ -14,22 +14,26 @@ fixture.
 
 ## Licence home key
 
-Set `NEOCHARTS_HOME_KEY=<your home key>` in the Xcode scheme's Run environment
-(Product > Scheme > Edit Scheme > Run > Arguments > Environment Variables). Keep it in your
-local scheme (`xcuserdata`, untracked), not a shared one.
+Set `NEOCHARTS_HOME_KEY=<your home key>` in a local copy of the scheme, never the shared one:
+Product > Scheme > Manage Schemes, duplicate `example_ios` and untick **Shared** (it lands in
+`xcuserdata`, untracked), then Edit Scheme > Run > Arguments > Environment Variables. The copy
+keeps the shared scheme's Flutter pre-action.
 
 Without it the chart opens on the licence error screen.
 
 ## Run it
 
-Run `fvm flutter pub get` in the SDK root first (it generates the `.ios/` module), then:
+The app adds the SDK as a local Swift package from the SDK's `build/ios/SwiftPackages/`. Build
+it first, from the SDK root:
 
 ```bash
-pod install
-open example_ios.xcworkspace
+fvm dart run melos run bundle:ios
 ```
 
-Then run from Xcode.
+Then open `example_ios.xcodeproj` and run. The shared scheme's pre-action points the package at
+the build configuration (Debug, Profile or Release), and the **Flutter Assemble** build phase
+rebuilds the SDK's Dart code when it changes. After adding or removing a plugin, build the
+package again.
 
 ## Full guide
 
