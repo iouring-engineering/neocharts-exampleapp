@@ -30,6 +30,7 @@ class NeoChartsRepository
     implements
         NeoChartsHost,
         OcoCapability,
+        OttCapability,
         AlertsCapability,
         OiAnalyticsCapability,
         IntradayAnalyticsCapability {
@@ -145,9 +146,7 @@ class NeoChartsRepository
     for (final exchange in const ['NSE', 'MCX'])
       exchange: MarketTiming(
         timezone: 'Asia/Kolkata',
-        sessions: List.generate(7, (_) => [
-          SessionTime.fromRange('0000-2359'),
-        ]),
+        sessions: List.generate(7, (_) => [SessionTime.fromRange('0000-2359')]),
         holidays: const {},
         special: const {},
       ),
@@ -526,6 +525,11 @@ class NeoChartsRepository
     _emitOcoOrders();
 
     _feedback(ActionSentiment.positive, 'OCO $groupId created');
+  }
+
+  @override
+  void placeOttOrder(OTTPlaceOrderRequestParams params) {
+    _feedback(ActionSentiment.positive, 'OTT order placed for ${params.symID}');
   }
 
   @override
