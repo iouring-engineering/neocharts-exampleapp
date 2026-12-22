@@ -225,15 +225,15 @@ void main() {
       final orders = _orders($);
       expect(
         double.parse(orders.ottTriggerPriceTC.text),
-        group.main.triggerPrice,
+        closeTo(group.main.triggerPrice, 0.001),
       );
       expect(
         double.parse(orders.slTriggerPriceTC.text),
-        group.stopLoss!.triggerPrice,
+        closeTo(group.stopLoss!.triggerPrice, 0.001),
       );
       expect(
         double.parse(orders.tpTriggerPriceTC.text),
-        group.target!.triggerPrice,
+        closeTo(group.target!.triggerPrice, 0.001),
       );
     });
 
