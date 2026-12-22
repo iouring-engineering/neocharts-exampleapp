@@ -134,6 +134,7 @@ class NeoChartsRepository
     _ordersController.close();
     _positionsController.close();
     _ocoOrdersController.close();
+    _ottOrdersController.close();
     _alertsController.close();
     _feedbackController.close();
   }
@@ -853,6 +854,142 @@ class NeoChartsRepository
   }
 
   // ---------------------------------------------------------------------------
+  // OTT (One Triggers Two)
+  // ---------------------------------------------------------------------------
+
+  /// Every OTT request the chart has sent, in order -- `place`, `modify` or
+  /// `cancel` plus its params -- so a Patrol test can assert what the pad
+  /// submitted without depending on how the mock then models the group.
+  final List<({String call, OTTPlaceOrderParams params})> ottRequests = [];
+
+  @override
+  Stream<List<OTTOrder>> get ottOrders => _ottOrdersController.stream;
+
+  @override
+  void placeOttOrder(OTTPlaceOrderParams params) {
+    ottRequests.add((call: 'place', params: params));
+    _ottCounter++;
+
+    final groupId =
+        params.groupId ?? 'OTT${_ottCounter.toString().padLeft(3, '0')}';
+
+    _ottOrders.add(_ottGroup(groupId, params));
+    _emitOttOrders();
+
+    _feedback(ActionSentiment.positive, 'OTT $groupId created');
+  }
+
+  @override
+  void modifyOttOrder(OTTPlaceOrderParams params) {
+    ottRequests.add((call: 'modify', params: params));
+
+    final index = _ottOrders.indexWhere((o) => o['groupId'] == params.groupId);
+
+    if (index == -1) {
+      _feedback(ActionSentiment.negative, 'OTT not found');
+
+      return;
+    }
+
+    final fillQty = (_ottOrders[index]['main'] as Map)['fillQty'];
+    _ottOrders[index] = _ottGroup(params.groupId!, params);
+    (_ottOrders[index]['main'] as Map<String, dynamic>)['fillQty'] = fillQty;
+
+    _emitOttOrders();
+
+    _feedback(ActionSentiment.positive, 'OTT ${params.groupId} modified');
+  }
+
+  @override
+  void cancelOttOrder(OTTPlaceOrderParams params) {
+    ottRequests.add((call: 'cancel', params: params));
+
+    _ottOrders.removeWhere((o) => o['groupId'] == params.groupId);
+
+    _emitOttOrders();
+
+    _feedback(ActionSentiment.negative, 'OTT ${params.groupId} cancelled');
+  }
+
+  /// Adds one pending OTT group (entry not yet triggered) without going
+  /// through the pad, for tests of the Orders list rows and their actions.
+  /// Prices are offsets from the current last price (negative = below it);
+  /// [stopOffset]/[targetOffset] left null mean that exit leg is absent.
+  String seedOttOrder({
+    bool isBuy = true,
+    double triggerOffset = 30,
+    double? stopOffset,
+    double? targetOffset,
+    int? qty,
+  }) {
+    _ottCounter++;
+    final groupId = 'OTT${_ottCounter.toString().padLeft(3, '0')}';
+    final last = _dataSource.lastPrice;
+    final trigger = _snapToTick(last + triggerOffset);
+
+    _ottOrders.add(
+      _ottGroup(
+        groupId,
+        OTTPlaceOrderParams(
+          side: isBuy ? OrderAction.buy : OrderAction.sell,
+          productType: _defaultProductType('NIFTY'),
+          symID: 'NIFTY',
+          triggerPrice: trigger,
+          price: trigger,
+          entryQty: qty ?? MockChartDataSource.lotSize,
+          entryOrderType: 'limit',
+          stopTriggerPrice: stopOffset == null
+              ? null
+              : _snapToTick(last + stopOffset),
+          targetTriggerPrice: targetOffset == null
+              ? null
+              : _snapToTick(last + targetOffset),
+        ),
+      ),
+    );
+    _emitOttOrders();
+
+    return groupId;
+  }
+
+  Map<String, dynamic> _ottGroup(String groupId, OTTPlaceOrderParams params) {
+    final symbol = _dataSource.symbolForId(params.symID);
+    final side = params.side.value;
+    final exitSide = params.side == OrderAction.buy ? 'Sell' : 'Buy';
+    final isMarket = params.entryOrderType == 'market';
+
+    Map<String, dynamic> leg(String type, String legSide, double trigger) => {
+      'type': type,
+      'side': legSide,
+      'triggerPrice': trigger,
+      'qty': params.entryQty,
+      'price': trigger,
+      'fillQty': 0,
+    };
+
+    return {
+      'groupId': groupId,
+      'symID': params.symID,
+      'name': symbol['name'],
+      'exchange': symbol['exchange'],
+      'side': side,
+      'productType': params.productType,
+      'main': {
+        'type': isMarket ? 'stopmarket' : 'stoploss',
+        'side': side,
+        'triggerPrice': params.triggerPrice,
+        'qty': params.entryQty,
+        'price': params.price,
+        'fillQty': 0,
+      },
+      if (params.stopTriggerPrice case final sl?)
+        'stopLoss': leg('stoploss', exitSide, sl),
+      if (params.targetTriggerPrice case final tp?)
+        'target': leg('limit', exitSide, tp),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Alerts
   // ---------------------------------------------------------------------------
 
@@ -1433,6 +1570,31 @@ class NeoChartsRepository
     _addOptionPositions(count);
 
     _emitPositions();
+  }
+
+  /// Adds one completed (filled) NIFTY order, which is what the chart's trade
+  /// markers draw. [placeOrder] never fills an order, so Patrol tests of the
+  /// markers seed their fills here; [qty] defaults to one lot and [price] to
+  /// the current last price.
+  void seedFilledOrder({required bool isBuy, int? qty, double? price}) {
+    final fill = _snapToTick(price ?? _dataSource.lastPrice);
+    final size = qty ?? MockChartDataSource.lotSize;
+
+    _orders.add(
+      _order(
+        symbolId: 'NIFTY',
+        type: 'market',
+        action: isBuy ? 'buy' : 'sell',
+        productType: _defaultProductType('NIFTY'),
+        avgPrice: fill,
+        price: fill,
+        qty: size,
+        filled: size,
+        status: 'completed',
+      ),
+    );
+
+    _emitOrders();
   }
 
   /// Bulk-adds [count] open NIFTY orders, skipping [placeOrder]'s fill and
