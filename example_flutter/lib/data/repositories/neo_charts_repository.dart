@@ -771,6 +771,7 @@ class NeoChartsRepository
 
   @override
   void placeOttOrder(OTTPlaceOrderParams params) {
+    ottRequests.add((call: 'place', params: params));
     _ottCounter++;
 
     final groupId = 'OTT${_ottCounter.toString().padLeft(3, '0')}';
@@ -784,6 +785,7 @@ class NeoChartsRepository
 
   @override
   void modifyOttOrder(OTTPlaceOrderParams params) {
+    ottRequests.add((call: 'modify', params: params));
     final groupId = params.groupId;
     final index = _ottOrders.indexWhere((ott) => ott['groupId'] == groupId);
 
@@ -806,6 +808,7 @@ class NeoChartsRepository
 
   @override
   void cancelOttOrder(OTTPlaceOrderParams params) {
+    ottRequests.add((call: 'cancel', params: params));
     final groupId = params.groupId;
 
     _ottOrders.removeWhere((ott) => ott['groupId'] == groupId);
@@ -862,55 +865,6 @@ class NeoChartsRepository
   /// submitted without depending on how the mock then models the group.
   final List<({String call, OTTPlaceOrderParams params})> ottRequests = [];
 
-  @override
-  Stream<List<OTTOrder>> get ottOrders => _ottOrdersController.stream;
-
-  @override
-  void placeOttOrder(OTTPlaceOrderParams params) {
-    ottRequests.add((call: 'place', params: params));
-    _ottCounter++;
-
-    final groupId =
-        params.groupId ?? 'OTT${_ottCounter.toString().padLeft(3, '0')}';
-
-    _ottOrders.add(_ottGroup(groupId, params));
-    _emitOttOrders();
-
-    _feedback(ActionSentiment.positive, 'OTT $groupId created');
-  }
-
-  @override
-  void modifyOttOrder(OTTPlaceOrderParams params) {
-    ottRequests.add((call: 'modify', params: params));
-
-    final index = _ottOrders.indexWhere((o) => o['groupId'] == params.groupId);
-
-    if (index == -1) {
-      _feedback(ActionSentiment.negative, 'OTT not found');
-
-      return;
-    }
-
-    final fillQty = (_ottOrders[index]['main'] as Map)['fillQty'];
-    _ottOrders[index] = _ottGroup(params.groupId!, params);
-    (_ottOrders[index]['main'] as Map<String, dynamic>)['fillQty'] = fillQty;
-
-    _emitOttOrders();
-
-    _feedback(ActionSentiment.positive, 'OTT ${params.groupId} modified');
-  }
-
-  @override
-  void cancelOttOrder(OTTPlaceOrderParams params) {
-    ottRequests.add((call: 'cancel', params: params));
-
-    _ottOrders.removeWhere((o) => o['groupId'] == params.groupId);
-
-    _emitOttOrders();
-
-    _feedback(ActionSentiment.negative, 'OTT ${params.groupId} cancelled');
-  }
-
   /// Adds one pending OTT group (entry not yet triggered) without going
   /// through the pad, for tests of the Orders list rows and their actions.
   /// Prices are offsets from the current last price (negative = below it);
@@ -928,14 +882,16 @@ class NeoChartsRepository
     final trigger = _snapToTick(last + triggerOffset);
 
     _ottOrders.add(
-      _ottGroup(
-        groupId,
-        OTTPlaceOrderParams(
+      _ottOrderMap(
+        groupId: groupId,
+        params: OTTPlaceOrderParams(
           side: isBuy ? OrderAction.buy : OrderAction.sell,
           productType: _defaultProductType('NIFTY'),
           symID: 'NIFTY',
           triggerPrice: trigger,
-          price: trigger,
+          // A stop-limit entry's limit sits past its trigger (above for a
+          // buy, below for a sell), which is what the pad's own check wants.
+          price: _snapToTick(trigger + (isBuy ? 5 : -5)),
           entryQty: qty ?? MockChartDataSource.lotSize,
           entryOrderType: 'limit',
           stopTriggerPrice: stopOffset == null
@@ -950,43 +906,6 @@ class NeoChartsRepository
     _emitOttOrders();
 
     return groupId;
-  }
-
-  Map<String, dynamic> _ottGroup(String groupId, OTTPlaceOrderParams params) {
-    final symbol = _dataSource.symbolForId(params.symID);
-    final side = params.side.value;
-    final exitSide = params.side == OrderAction.buy ? 'Sell' : 'Buy';
-    final isMarket = params.entryOrderType == 'market';
-
-    Map<String, dynamic> leg(String type, String legSide, double trigger) => {
-      'type': type,
-      'side': legSide,
-      'triggerPrice': trigger,
-      'qty': params.entryQty,
-      'price': trigger,
-      'fillQty': 0,
-    };
-
-    return {
-      'groupId': groupId,
-      'symID': params.symID,
-      'name': symbol['name'],
-      'exchange': symbol['exchange'],
-      'side': side,
-      'productType': params.productType,
-      'main': {
-        'type': isMarket ? 'stopmarket' : 'stoploss',
-        'side': side,
-        'triggerPrice': params.triggerPrice,
-        'qty': params.entryQty,
-        'price': params.price,
-        'fillQty': 0,
-      },
-      if (params.stopTriggerPrice case final sl?)
-        'stopLoss': leg('stoploss', exitSide, sl),
-      if (params.targetTriggerPrice case final tp?)
-        'target': leg('limit', exitSide, tp),
-    };
   }
 
   // ---------------------------------------------------------------------------

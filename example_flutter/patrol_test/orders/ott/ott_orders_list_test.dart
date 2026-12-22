@@ -264,7 +264,9 @@ void main() {
       final host = await _openWithGroup($);
       final group = _orders($).state.ottOrders.values.single;
       await _tapModify($);
-      final newTrigger = group.main.triggerPrice - 5;
+      final newTrigger = double.parse(
+        (group.main.triggerPrice - 5).toStringAsFixed(2),
+      );
       _orders($).ottTriggerPriceTC.text = newTrigger.toStringAsFixed(2);
       await _settle($);
 
@@ -278,7 +280,9 @@ void main() {
       await _openWithGroup($);
       final group = _orders($).state.ottOrders.values.single;
       await _tapModify($);
-      final newTrigger = group.main.triggerPrice - 5;
+      final newTrigger = double.parse(
+        (group.main.triggerPrice - 5).toStringAsFixed(2),
+      );
       _orders($).ottTriggerPriceTC.text = newTrigger.toStringAsFixed(2);
       await _settle($);
 
@@ -344,13 +348,14 @@ void main() {
 
     patrolTest('a cancelled group leaves the list', ($) async {
       await _openWithGroup($);
+      final orders = _orders($);
       await _tapCancel($);
 
       await $.tester.tap(find.byKey(Key(ChartTestKeys.cancelOrderConfirmBtn)));
       await $.pumpAndSettle();
       await _settle($, 1000);
 
-      expect(_orders($).state.ottOrders, isEmpty);
+      expect(orders.state.ottOrders, isEmpty);
     });
 
     patrolTest('keeping the order leaves it in place', ($) async {
