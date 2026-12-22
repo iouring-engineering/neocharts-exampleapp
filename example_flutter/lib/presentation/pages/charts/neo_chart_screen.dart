@@ -19,15 +19,21 @@ class NeoChartScreen extends StatelessWidget {
       supportedResolutions: demoResolutions,
       nativeResolutions: host.nativeResolutions,
       oco: host,
+      ott: host,
       alerts: host,
       oiAnalytics: host,
       intradayAnalytics: host,
       fetchFunds: host.fetchFunds,
       fetchTopOptions: host.fetchTopOptions,
+      tradeHistory: host.tradeHistory,
       symbolSegments: host.symbolSegments,
       onClose: () => Navigator.of(context).pop(),
       homeKey: _homeKey.isEmpty ? null : _homeKey,
       style: _demoStyle,
+      config: const NeoChartConfig(
+        tradeMarkers: true,
+        replayChartEnabled: true,
+      ),
       customDrawerButtons: buildDrawerButtons(context),
     );
   }

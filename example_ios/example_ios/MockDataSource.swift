@@ -251,6 +251,24 @@ final class MockDataSource {
         }
     }
 
+    /// Executed orders placed between `fromMs` and `toMs` (epoch ms, both inclusive), for the
+    /// `tradeHistory` capability that fills Past Trades in bar replay. The fixture's trades are
+    /// offsets back from now, so they always land inside the recent candles.
+    func tradeHistory(fromMs: Int64, toMs: Int64) -> [Row] {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        return (seeds["tradeHistory"] as? [Row] ?? []).compactMap { row in
+            guard let offset = (row["ordTimeOffsetMinutes"] as? NSNumber)?.int64Value else { return nil }
+            let placedAt = nowMs - offset * 60_000
+            guard placedAt >= fromMs, placedAt <= toMs else { return nil }
+            var order = row
+            order.removeValue(forKey: "symID")
+            order.removeValue(forKey: "ordTimeOffsetMinutes")
+            order["symbol"] = symbol(row["symID"] as? String ?? "") ?? NSNull()
+            order["ordTime"] = formatOrdTime(offsetMinutes: offset)
+            return order
+        }
+    }
+
     func seedPositions() -> [Row] {
         (seeds["seedPositions"] as! [Row]).map { row in
             var position = row

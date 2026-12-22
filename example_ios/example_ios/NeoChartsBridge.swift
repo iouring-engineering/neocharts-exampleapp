@@ -14,7 +14,7 @@ final class NeoChartsBridge {
     private static let mountRetries = 30
     private static let mountRetryDelay: TimeInterval = 0.1
     private static let events = ["marketData", "orders", "positions", "actionFeedback", "ocoOrders", "alerts"]
-    private static let capabilities = ["oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "close"]
+    private static let capabilities = ["oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "tradeHistory", "close"]
 
     private let lifecycle: FlutterMethodChannel
     private let data: MockDataSource
@@ -227,6 +227,9 @@ final class NeoChartsBridge {
         // funds, topOptions, close
         case "fetchFunds": return ["availableMargin": 347500.0, "usedMargin": 152500.0]
         case "fetchTopOptions": return data.topOptions(text("underlyingId"))
+        // tradeHistory: the argument keys are epoch ms
+        case "tradeHistory":
+            return data.tradeHistory(fromMs: Int64(int(args["timeFrom"])), toMs: Int64(int(args["timeTo"])))
         case "onClose": onClose()
         // No widgetOverrides are declared, so onOpen* never arrive.
         default: throw ReplyError.notImplemented

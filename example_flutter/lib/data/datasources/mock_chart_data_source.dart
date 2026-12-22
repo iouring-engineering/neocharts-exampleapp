@@ -691,6 +691,7 @@ class MockChartDataSource {
       'gamma': _random3(),
       'theta': _random3(),
       'vega': _random3(),
+      ..._depth(price, previous),
     };
 
     if (kind != _Kind.option) {
@@ -716,6 +717,37 @@ class MockChartDataSource {
       'rho': _random3(),
       'highIV': _random3(),
       'lowIV': _random3(),
+    };
+  }
+
+  /// A five-level order book around [price] plus the day statistics the
+  /// market depth panel shows. Every tick carries a full snapshot.
+  Map<String, dynamic> _depth(double price, double previous) {
+    List<Map<String, dynamic>> side(int direction) => [
+      for (var level = 1; level <= 5; level++)
+        {
+          'price': roundTo(price + direction * level * tickSize, precision),
+          'qty': 50 * (1 + _random.nextInt(40)),
+          'orders': 1 + _random.nextInt(9),
+        },
+    ];
+
+    final bids = side(-1);
+    final asks = side(1);
+    int total(List<Map<String, dynamic>> levels) =>
+        levels.fold(0, (sum, l) => sum + (l['qty'] as int));
+
+    return {
+      'bids': bids,
+      'asks': asks,
+      // The book's own totals are far larger than its best five levels.
+      'totalBuyQty': total(bids) * (20 + _random.nextInt(60)),
+      'totalSellQty': total(asks) * (20 + _random.nextInt(60)),
+      'open': roundTo(previous * 1.01, precision),
+      'high': roundTo(max(price, previous) * 1.02, precision),
+      'low': roundTo(min(price, previous) * 0.98, precision),
+      'prevClose': roundTo(previous, precision),
+      'avgTradePrice': roundTo((price + previous) / 2, precision),
     };
   }
 

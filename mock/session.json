@@ -122,5 +122,7 @@
       "holidays": [],
       "special": {}
     }
-  }
+  },
+  "tradeMarkers": true,
+  "replayChartEnabled": true
 }

@@ -30,6 +30,7 @@ class NeoChartsRepository
     implements
         NeoChartsHost,
         OcoCapability,
+        OttCapability,
         AlertsCapability,
         OiAnalyticsCapability,
         IntradayAnalyticsCapability {
@@ -87,6 +88,9 @@ class NeoChartsRepository
   late final _ocoOrdersController = StreamController<List<OCOOrder>>.broadcast(
     onListen: _emitOcoOrders,
   );
+  late final _ottOrdersController = StreamController<List<OTTOrder>>.broadcast(
+    onListen: _emitOttOrders,
+  );
   late final _alertsController = StreamController<List<Alert>>.broadcast(
     onListen: _emitAlerts,
   );
@@ -95,10 +99,12 @@ class NeoChartsRepository
   final List<Map<String, dynamic>> _orders = [];
   final List<Map<String, dynamic>> _positions = [];
   final List<Map<String, dynamic>> _ocoOrders = [];
+  final List<Map<String, dynamic>> _ottOrders = [];
   final List<Map<String, dynamic>> _alerts = [];
 
   int _orderCounter = 0;
   int _ocoCounter = 0;
+  int _ottCounter = 0;
   int _alertCounter = 0;
 
   bool _disposed = false;
@@ -145,9 +151,7 @@ class NeoChartsRepository
     for (final exchange in const ['NSE', 'MCX'])
       exchange: MarketTiming(
         timezone: 'Asia/Kolkata',
-        sessions: List.generate(7, (_) => [
-          SessionTime.fromRange('0000-2359'),
-        ]),
+        sessions: List.generate(7, (_) => [SessionTime.fromRange('0000-2359')]),
         holidays: const {},
         special: const {},
       ),
@@ -481,6 +485,173 @@ class NeoChartsRepository
   };
 
   // ---------------------------------------------------------------------------
+  // Trade history
+  // ---------------------------------------------------------------------------
+
+  /// Executed orders placed between [start] and [end], both inclusive: the
+  /// `tradeHistory` capability that fills Past Trades in bar replay. The
+  /// trades are offsets back from now (the same set as `apps/mock/orders.json`),
+  /// so they always land inside the recent candles.
+  Future<List<Order>> tradeHistory(DateTime start, DateTime end) async {
+    final now = DateTime.now();
+    final orders = <Order>[];
+
+    for (final (index, trade) in _tradeHistory.indexed) {
+      final placedAt = now.subtract(Duration(minutes: trade.minutesAgo));
+
+      if (placedAt.isBefore(start) || placedAt.isAfter(end)) continue;
+
+      orders.add(
+        Order.fromJson({
+          'orderID': 'TH${(index + 1).toString().padLeft(3, '0')}',
+          'type': trade.type,
+          'orderAction': trade.action,
+          'productType': trade.productType,
+          'avgPrice': trade.price,
+          'price': trade.price,
+          'netQty': trade.qty,
+          'fillQty': trade.qty,
+          'ordTime': formatDateTime(placedAt),
+          'orderStatus': 'completed',
+          'triggerPrice': 0,
+          'symbol': _dataSource.symbolForId(trade.symbolId),
+        }),
+      );
+    }
+
+    return orders;
+  }
+
+  static const _tradeHistory = <_PastTrade>[
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'buy',
+      'market',
+      'intraday',
+      22585.5,
+      75,
+      300,
+    ),
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'sell',
+      'limit',
+      'intraday',
+      22612.0,
+      75,
+      215,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722600CE',
+      'buy',
+      'limit',
+      'intraday',
+      448.5,
+      65,
+      1560,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722600CE',
+      'sell',
+      'market',
+      'intraday',
+      471.25,
+      65,
+      1495,
+    ),
+    _PastTrade(
+      'BANKNIFTY28DEC27FUT',
+      'sell',
+      'limit',
+      'intraday',
+      48310.0,
+      30,
+      1880,
+    ),
+    _PastTrade(
+      'BANKNIFTY28DEC27FUT',
+      'buy',
+      'market',
+      'intraday',
+      48244.5,
+      30,
+      1810,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722500PE',
+      'buy',
+      'limit',
+      'normal',
+      441.0,
+      65,
+      2950,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722500PE',
+      'sell',
+      'limit',
+      'normal',
+      458.7,
+      65,
+      2870,
+    ),
+    _PastTrade(
+      'RELIANCE28DEC27FUT',
+      'buy',
+      'market',
+      'intraday',
+      2936.0,
+      250,
+      4400,
+    ),
+    _PastTrade(
+      'RELIANCE28DEC27FUT',
+      'sell',
+      'limit',
+      'intraday',
+      2951.5,
+      250,
+      4325,
+    ),
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'sell',
+      'market',
+      'intraday',
+      22640.0,
+      75,
+      5800,
+    ),
+    _PastTrade(
+      'NIFTY28DEC27FUT',
+      'buy',
+      'limit',
+      'intraday',
+      22598.25,
+      75,
+      5735,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722700CE',
+      'buy',
+      'market',
+      'intraday',
+      447.0,
+      65,
+      7200,
+    ),
+    _PastTrade(
+      'NIFTY28DEC2722700CE',
+      'sell',
+      'limit',
+      'intraday',
+      439.5,
+      65,
+      7130,
+    ),
+  ];
+
+  // ---------------------------------------------------------------------------
   // OCO (GTT)
   // ---------------------------------------------------------------------------
 
@@ -526,6 +697,121 @@ class NeoChartsRepository
     _emitOcoOrders();
 
     _feedback(ActionSentiment.positive, 'OCO $groupId created');
+  }
+
+  @override
+  Stream<List<OTTOrder>> get ottOrders => _ottOrdersController.stream;
+
+  // [existing] is the group's current map, when modifying one -- each leg
+  // keeps whatever it's already filled instead of this rebuild resetting
+  // it, same as a real host would: modifying an order doesn't undo its
+  // own fill.
+  Map<String, dynamic> _ottOrderMap({
+    required String groupId,
+    required OTTPlaceOrderParams params,
+    Map<String, dynamic>? existing,
+  }) {
+    final symbol = _dataSource.symbolForId(params.symID);
+    final isMarketEntry = params.entryOrderType == OrderType.market.value;
+    final side = params.side.value;
+    // The exit legs close the position this entry opens, so they trade
+    // the opposite side -- same convention `OrdersBloc.isOTTInputValid`
+    // uses.
+    final exitSide = params.side == OrderAction.buy
+        ? OrderAction.sell.value
+        : OrderAction.buy.value;
+    final existingMain = existing?['main'] as Map<String, dynamic>?;
+    final existingSl = existing?['stopLoss'] as Map<String, dynamic>?;
+    final existingTp = existing?['target'] as Map<String, dynamic>?;
+
+    return {
+      'groupId': groupId,
+      'symID': params.symID,
+      'name': symbol['name'],
+      'exchange': symbol['exchange'],
+      'side': side,
+      'productType': params.productType,
+      // Crossing baseline for `_evaluateOttOrders` -- reset to the live
+      // price whenever this group's own legs change (placement, modify, or
+      // the main leg's own fill), so a leg only fires on an actual price
+      // move through its trigger, never on a trigger that was already past
+      // when it started being watched.
+      '_lastPrice': _dataSource.priceOf(params.symID),
+      'main': <String, dynamic>{
+        'type': isMarketEntry
+            ? OrderType.stopMarket.value
+            : OrderType.stopLoss.value,
+        'side': side,
+        'triggerPrice': params.triggerPrice,
+        'qty': params.entryQty,
+        'price': params.price,
+        'fillQty': existingMain?['fillQty'] ?? 0,
+      },
+      if (params.stopTriggerPrice case final stopTriggerPrice?)
+        'stopLoss': <String, dynamic>{
+          'type': OrderType.stopLoss.value,
+          'side': exitSide,
+          'triggerPrice': stopTriggerPrice,
+          'qty': params.entryQty,
+          'price': stopTriggerPrice,
+          'fillQty': existingSl?['fillQty'] ?? 0,
+        },
+      if (params.targetTriggerPrice case final targetTriggerPrice?)
+        'target': <String, dynamic>{
+          'type': OrderType.limit.value,
+          'side': exitSide,
+          'triggerPrice': targetTriggerPrice,
+          'qty': params.entryQty,
+          'price': targetTriggerPrice,
+          'fillQty': existingTp?['fillQty'] ?? 0,
+        },
+    };
+  }
+
+  @override
+  void placeOttOrder(OTTPlaceOrderParams params) {
+    _ottCounter++;
+
+    final groupId = 'OTT${_ottCounter.toString().padLeft(3, '0')}';
+
+    _ottOrders.add(_ottOrderMap(groupId: groupId, params: params));
+
+    _emitOttOrders();
+
+    _feedback(ActionSentiment.positive, 'OTT $groupId placed');
+  }
+
+  @override
+  void modifyOttOrder(OTTPlaceOrderParams params) {
+    final groupId = params.groupId;
+    final index = _ottOrders.indexWhere((ott) => ott['groupId'] == groupId);
+
+    if (groupId == null || index == -1) {
+      _feedback(ActionSentiment.negative, 'OTT order not found');
+
+      return;
+    }
+
+    _ottOrders[index] = _ottOrderMap(
+      groupId: groupId,
+      params: params,
+      existing: _ottOrders[index],
+    );
+
+    _emitOttOrders();
+
+    _feedback(ActionSentiment.positive, 'OTT $groupId modified');
+  }
+
+  @override
+  void cancelOttOrder(OTTPlaceOrderParams params) {
+    final groupId = params.groupId;
+
+    _ottOrders.removeWhere((ott) => ott['groupId'] == groupId);
+
+    _emitOttOrders();
+
+    _feedback(ActionSentiment.negative, 'OTT $groupId cancelled');
   }
 
   @override
@@ -736,6 +1022,7 @@ class NeoChartsRepository
       _updatePositions();
       _evaluateAlerts();
       _evaluateOcoOrders();
+      _evaluateOttOrders();
     });
   }
 
@@ -953,6 +1240,171 @@ class NeoChartsRepository
     }
   }
 
+  /// Mirrors `_evaluateOcoOrders`, in two stages: a pending main leg fires
+  /// against its own trigger (same direction `OrdersBloc.isOTTInputValid`
+  /// requires at placement -- a buy's trigger sits below its fill price,
+  /// so price rising to meet it fires it; a sell's mirrors that); once
+  /// filled, whichever exit leg(s) it carries fire exactly like an OCO
+  /// pair -- the first to hit closes the position and cancels the other.
+  ///
+  /// Each stage fires on an actual *crossing* of its trigger (this tick's
+  /// price against `_lastPrice`, the previous tick's), not a one-off
+  /// "already past it" check -- otherwise a trigger entered on the wrong
+  /// side of the live price (nothing stops that; see
+  /// `OrdersBloc.isOTTInputValid`) would fire the instant it's placed, and
+  /// an exit leg set close to the entry trigger could do the same the very
+  /// next tick, off nothing but the mock's own price noise.
+  void _evaluateOttOrders() {
+    final filledMainGroupIds = <String>[];
+    final closedGroupIds = <String>[];
+
+    bool crossed({
+      required bool isBuy,
+      required double lastPrice,
+      required double price,
+      required double trigger,
+    }) => isBuy
+        ? lastPrice < trigger && price >= trigger
+        : lastPrice > trigger && price <= trigger;
+
+    for (final ott in _ottOrders) {
+      final main = ott['main'] as Map<String, dynamic>;
+      final price = _dataSource.priceOf(ott['symID'] as String);
+      final lastPrice = toDouble(ott['_lastPrice']);
+      ott['_lastPrice'] = price;
+
+      if (toInt(main['fillQty']) == 0) {
+        final hit = crossed(
+          isBuy: _isBuy(main['side'] as String),
+          lastPrice: lastPrice,
+          price: price,
+          trigger: toDouble(main['triggerPrice']),
+        );
+
+        if (hit) filledMainGroupIds.add(ott['groupId'] as String);
+
+        continue;
+      }
+
+      final stopLoss = ott['stopLoss'] as Map<String, dynamic>?;
+      final target = ott['target'] as Map<String, dynamic>?;
+      if (stopLoss == null && target == null) continue;
+
+      String? firedLeg;
+      if (stopLoss != null &&
+          crossed(
+            isBuy: _isBuy(stopLoss['side'] as String),
+            lastPrice: lastPrice,
+            price: price,
+            trigger: toDouble(stopLoss['triggerPrice']),
+          )) {
+        firedLeg = 'stopLoss';
+      }
+      if (firedLeg == null &&
+          target != null &&
+          crossed(
+            isBuy: _isBuy(target['side'] as String),
+            lastPrice: lastPrice,
+            price: price,
+            trigger: toDouble(target['triggerPrice']),
+          )) {
+        firedLeg = 'target';
+      }
+
+      if (firedLeg == null) continue;
+
+      final leg = ott[firedLeg] as Map<String, dynamic>;
+      final symbolId = ott['symID'] as String;
+      final productType = ott['productType'] as String;
+      final qty = toInt(leg['qty']) ?? 0;
+      final legPrice = toDouble(leg['triggerPrice']);
+      final legSide = leg['side'] as String;
+
+      _orders.add(
+        _order(
+          symbolId: symbolId,
+          type: leg['type'] as String,
+          action: legSide,
+          productType: productType,
+          avgPrice: legPrice,
+          price: legPrice,
+          qty: qty,
+          filled: qty,
+          status: 'completed',
+          triggerPrice: legPrice,
+        ),
+      );
+
+      _upsertPosition(
+        symbolId: symbolId,
+        quantity: _isBuy(legSide) ? qty : -qty,
+        price: legPrice,
+        productType: productType,
+      );
+
+      _feedback(
+        ActionSentiment.positive,
+        'OTT ${ott['groupId']} ${firedLeg == 'stopLoss' ? 'SL' : 'TP'} '
+        'triggered',
+      );
+
+      closedGroupIds.add(ott['groupId'] as String);
+    }
+
+    for (final groupId in filledMainGroupIds) {
+      final index = _ottOrders.indexWhere((o) => o['groupId'] == groupId);
+      if (index == -1) continue;
+
+      final ott = _ottOrders[index];
+      final main = ott['main'] as Map<String, dynamic>;
+      final symbolId = ott['symID'] as String;
+      final productType = ott['productType'] as String;
+      final qty = toInt(main['qty']) ?? 0;
+      final price = toDouble(main['price']);
+      final side = main['side'] as String;
+
+      main['fillQty'] = qty;
+
+      _orders.add(
+        _order(
+          symbolId: symbolId,
+          type: main['type'] as String,
+          action: side,
+          productType: productType,
+          avgPrice: price,
+          price: price,
+          qty: qty,
+          filled: qty,
+          status: 'completed',
+          triggerPrice: toDouble(main['triggerPrice']),
+        ),
+      );
+
+      _upsertPosition(
+        symbolId: symbolId,
+        quantity: _isBuy(side) ? qty : -qty,
+        price: price,
+        productType: productType,
+      );
+
+      _feedback(ActionSentiment.positive, 'OTT $groupId entry filled');
+
+      if (ott['stopLoss'] == null && ott['target'] == null) {
+        _ottOrders.removeAt(index);
+      }
+    }
+
+    for (final groupId in closedGroupIds) {
+      _ottOrders.removeWhere((ott) => ott['groupId'] == groupId);
+    }
+
+    if (filledMainGroupIds.isNotEmpty || closedGroupIds.isNotEmpty) {
+      _emitOttOrders();
+      _emitOrders();
+      _emitPositions();
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Test-only seeding hooks
   // ---------------------------------------------------------------------------
@@ -1061,6 +1513,14 @@ class NeoChartsRepository
     ]);
   }
 
+  void _emitOttOrders() {
+    if (_disposed) return;
+
+    _ottOrdersController.add([
+      for (final ott in _ottOrders) OTTOrder.fromJson(ott),
+    ]);
+  }
+
   void _emitAlerts() {
     if (_disposed) return;
 
@@ -1074,4 +1534,26 @@ class NeoChartsRepository
       ActionFeedback(sentiment: sentiment, message: message),
     );
   }
+}
+
+/// One executed trade of [NeoChartsRepository.tradeHistory], placed
+/// [minutesAgo] minutes before the call.
+class _PastTrade {
+  const _PastTrade(
+    this.symbolId,
+    this.action,
+    this.type,
+    this.productType,
+    this.price,
+    this.qty,
+    this.minutesAgo,
+  );
+
+  final String symbolId;
+  final String action;
+  final String type;
+  final String productType;
+  final double price;
+  final int qty;
+  final int minutesAgo;
 }

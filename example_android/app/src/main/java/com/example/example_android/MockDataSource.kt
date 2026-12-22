@@ -175,6 +175,22 @@ class MockDataSource(readFixture: (String) -> String) {
         order
     }
 
+    /**
+     * Executed orders placed between [fromMs] and [toMs] (epoch ms, both inclusive), for the
+     * `tradeHistory` capability that fills Past Trades in bar replay. The fixture's trades are
+     * offsets back from now, so they always land inside the recent candles.
+     */
+    fun tradeHistory(fromMs: Long, toMs: Long): List<MutableMap<String, Any?>> =
+        rows("tradeHistory").mapNotNull { row ->
+            val offset = (row["ordTimeOffsetMinutes"] as Number).toLong()
+            val placedAt = System.currentTimeMillis() - offset * 60_000
+            if (placedAt < fromMs || placedAt > toMs) return@mapNotNull null
+            val order = (row - "symID" - "ordTimeOffsetMinutes").toMutableMap()
+            order["symbol"] = byId[row["symID"] as String]
+            order["ordTime"] = formatOrdTime(offset)
+            order
+        }
+
     fun seedPositions(): List<MutableMap<String, Any?>> = rows("seedPositions").map { row ->
         (row + ("symbol" to byId[row["symID"] as String])).toMutableMap()
     }

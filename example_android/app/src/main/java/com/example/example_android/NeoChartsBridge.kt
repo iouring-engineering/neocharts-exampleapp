@@ -165,6 +165,8 @@ class NeoChartsBridge(
                 // funds, topOptions, close
                 "fetchFunds" -> Json.stringify(mapOf("availableMargin" to 347500.0, "usedMargin" to 152500.0))
                 "fetchTopOptions" -> Json.stringify(data.topOptions(call.text("underlyingId")))
+                // tradeHistory: the argument keys are epoch ms
+                "tradeHistory" -> Json.stringify(data.tradeHistory(call.number("timeFrom").toLong(), call.number("timeTo").toLong()))
                 "onClose" -> { onClose(); null }
                 // No widgetOverrides are declared, so onOpen* never arrive.
                 else -> return result.notImplemented()
@@ -191,7 +193,7 @@ class NeoChartsBridge(
 
 private const val MOUNT_RETRIES = 30
 private const val MOUNT_RETRY_MS = 100L
-private val CAPABILITIES = listOf("oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "close")
+private val CAPABILITIES = listOf("oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "tradeHistory", "close")
 
 /**
  * One `mount` call through [invoke]. A just-warmed engine may not have

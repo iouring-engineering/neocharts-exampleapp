@@ -50,7 +50,7 @@ class NeoChartsBridgeTest {
         val exchange = (session["initialSymbol"] as Map<*, *>)["exchange"]
         assertTrue((session["marketTimings"] as Map<*, *>).containsKey(exchange))
         assertTrue((session["storageKey"] as String).isNotBlank())
-        assertEquals(7, (session["capabilities"] as List<*>).toSet().size)
+        assertEquals(8, (session["capabilities"] as List<*>).toSet().size)
         assertEquals(emptyList<Any>(), session["widgetOverrides"])
         assertFalse(session.containsKey("homeKey"))
         assertNull(session["initialSymbolId"])

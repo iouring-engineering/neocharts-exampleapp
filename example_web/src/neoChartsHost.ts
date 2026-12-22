@@ -29,6 +29,7 @@ import {
   sessionJson,
   symbolOrStub,
   topOptionsJson,
+  tradeHistoryJson,
   underlyingOfJson,
 } from './mockDataSource'
 
@@ -366,6 +367,7 @@ export function createHost(element: HTMLElement): {
     fetchFunds: () =>
       Promise.resolve(JSON.stringify({ availableMargin: 347500.0, usedMargin: 152500.0 })),
     fetchTopOptions: (underlyingId) => Promise.resolve(topOptionsJson(underlyingId)),
+    tradeHistory: (timeFrom, timeTo) => Promise.resolve(tradeHistoryJson(timeFrom, timeTo)),
     onClose: () => {
       location.href = location.pathname
     },
