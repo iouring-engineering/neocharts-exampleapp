@@ -19,6 +19,7 @@ class NeoChartScreen extends StatelessWidget {
       supportedResolutions: demoResolutions,
       nativeResolutions: host.nativeResolutions,
       oco: host,
+      ott: host,
       alerts: host,
       oiAnalytics: host,
       intradayAnalytics: host,
