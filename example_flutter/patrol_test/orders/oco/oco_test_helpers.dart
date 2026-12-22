@@ -65,17 +65,22 @@ Future<void> dragPositionHandle(
   // key of its own -- it's the first GestureDetector inside the tag while
   // collapsed (the exit button, which sits before it in the row, only
   // renders once expanded).
-  await $.tester.tap(
-    find
-        .descendant(of: tagFinder, matching: find.byType(GestureDetector))
-        .first,
-  );
-  await $.pumpAndSettle();
-
   final handleKey = isSL
       ? ChartTestKeys.positionSlBtn(ocoPositionId)
       : ChartTestKeys.positionTpBtn(ocoPositionId);
   final handleFinder = find.byKey(Key(handleKey));
+  // The tag may already be expanded (its state outlives a test in a shared
+  // session), in which case this tap would collapse it -- so tap again when
+  // the handle is not there.
+  for (var n = 0; n < 2; n++) {
+    await $.tester.tap(
+      find
+          .descendant(of: tagFinder, matching: find.byType(GestureDetector))
+          .first,
+    );
+    await $.pumpAndSettle();
+    if (handleFinder.evaluate().isNotEmpty) break;
+  }
   await waitUntilPresent($, handleFinder);
   await $.tester.drag(handleFinder, Offset(0, dy));
   await $.pumpAndSettle();
