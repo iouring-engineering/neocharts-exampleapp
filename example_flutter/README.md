@@ -19,7 +19,7 @@ the fixture-based Android, iOS and web examples treat them as indices.
 
 ```bash
 fvm flutter pub get
-fvm flutter run --dart-define=NEOCHARTS_HOME_KEY=<your key>
+fvm flutter run
 ```
 
 ## Full guide

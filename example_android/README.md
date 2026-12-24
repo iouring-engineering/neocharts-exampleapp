@@ -14,16 +14,6 @@ fixture.
 - `TradingState.kt`: the mock broker (orders, positions, OCO, alerts, fills, action feedback).
 - `MockDataSource.kt`: per-id reads of the fixture, plus candles and ticks (with market depth).
 
-## Licence home key
-
-Put the key in `local.properties` (untracked):
-
-```properties
-neocharts.homeKey=<your home key>
-```
-
-Without it the chart opens on the licence error screen.
-
 ## Run it
 
 Build the SDK AAR first (`melos run bundle:android` in the SDK root), then open in Android

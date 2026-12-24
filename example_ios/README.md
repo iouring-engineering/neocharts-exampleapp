@@ -12,14 +12,6 @@ fixture.
 - `TradingState.swift`: the mock broker (orders, positions, OCO, alerts, fills, action feedback).
 - `MockDataSource.swift`: per-id reads of the fixture, plus candles and ticks.
 
-## Licence home key
-
-Set `NEOCHARTS_HOME_KEY=<your home key>` in the Xcode scheme's Run environment
-(Product > Scheme > Edit Scheme > Run > Arguments > Environment Variables). Keep it in your
-local scheme (`xcuserdata`, untracked), not a shared one.
-
-Without it the chart opens on the licence error screen.
-
 ## Run it
 
 Run `fvm flutter pub get` in the SDK root first (it generates the `.ios/` module), then:
