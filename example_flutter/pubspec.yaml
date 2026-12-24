@@ -30,8 +30,9 @@ environment:
 # versions available, run `flutter pub outdated`.
 
 dependency_overrides:
-  intl: 0.20.2
   vector_math: 2.2.0
+  # patrol_cli (via patrol_mcp) caps equatable below 3; nxtchart needs ^3.
+  equatable: ^3.0.0
 
 dependencies:
   flutter:
@@ -41,7 +42,7 @@ dependencies:
     git:
       url: <your_neochart_repo_url>
       ref: <your_tag>
-  equatable: 2.1.0
+  equatable: ^3.0.0
 
 
   # The following adds the Cupertino Icons font to your application.
