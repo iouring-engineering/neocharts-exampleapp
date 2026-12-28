@@ -60,9 +60,7 @@ void main() {
       await waitUntilPresent($, findPositionListItem());
 
       await tapPositionExitIcon($);
-      await $.tester.tap(
-        find.byKey(Key(ChartTestKeys.exitPositionExecuteMarketBtn)),
-      );
+      await $.tester.tap(find.byKey(Key(ChartTestKeys.exitPositionExecuteBtn)));
       await $.pumpAndSettle();
 
       await waitUntilAbsent($, findPositionListItem());
