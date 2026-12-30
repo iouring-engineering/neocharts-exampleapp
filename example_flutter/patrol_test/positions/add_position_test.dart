@@ -9,8 +9,8 @@ import 'positions_test_helpers.dart';
 // Add position flow:
 //   - Opened from an open position's Add icon; pre-fills qty (in lots) from
 //     the position's own netQty, and price from the live LTP tick.
-//   - Three submit buttons: "Execute at Market", "Execute at LTP" (limit,
-//     priced at LTP), and "Execute" (whichever order type is selected).
+//   - One submit button, "Execute", placing whichever order type is
+//     selected (Market by default).
 //   - Validation only ever checks quantity here -- adding to a position has
 //     no "qty exceeds available" concept, and price is always pre-filled/
 //     valid by default.
@@ -83,7 +83,7 @@ void main() {
 
   group('Positions — add submit', () {
     patrolTest(
-      'tapping "Execute at Market" with the pre-filled quantity closes the panel',
+      'tapping "Execute" with the pre-filled quantity closes the panel',
       ($) async {
         await openChartWithMockPosition($);
         await openPositionsPanel($);
@@ -91,7 +91,7 @@ void main() {
         await tapPositionAddIcon($);
 
         await $.tester.tap(
-          find.byKey(Key(ChartTestKeys.addPositionExecuteMarketBtn)),
+          find.byKey(Key(ChartTestKeys.addPositionExecuteBtn)),
         );
         await $.pumpAndSettle();
 
@@ -99,41 +99,20 @@ void main() {
       },
     );
 
-    patrolTest(
-      'tapping "Execute at LTP" with the pre-filled quantity closes the panel',
-      ($) async {
-        await openChartWithMockPosition($);
-        await openPositionsPanel($);
-        await waitUntilPresent($, findPositionListItem());
-        await tapPositionAddIcon($);
-
-        await $.tester.tap(
-          find.byKey(Key(ChartTestKeys.addPositionExecuteLtpBtn)),
-        );
-        await $.pumpAndSettle();
-
-        expect(find.text('Add Position'), findsNothing);
-      },
-    );
-
-    // NeoTapGuard wraps all three execute buttons in add_position_panel.dart
+    // NeoTapGuard wraps the Execute button in add_position_panel.dart
     // (the same _buidActionButton helper). Both taps are driven back-to-back
     // with no pump() in between -- the panel pops on a successful execute,
     // so pumping between taps would let the first tap's pop already start
     // removing the button before the second tap lands. Adding places a real
     // order alongside the position update, so the orders list is what
     // proves whether one or two executions actually went through.
-    patrolTest('rapid double-tapping "Execute at Market" adds exactly once', (
-      $,
-    ) async {
+    patrolTest('rapid double-tapping "Execute" adds exactly once', ($) async {
       await openChartWithMockPosition($);
       await openPositionsPanel($);
       await waitUntilPresent($, findPositionListItem());
       await tapPositionAddIcon($);
 
-      final executeBtn = find.byKey(
-        Key(ChartTestKeys.addPositionExecuteMarketBtn),
-      );
+      final executeBtn = find.byKey(Key(ChartTestKeys.addPositionExecuteBtn));
       await $.tester.tap(executeBtn);
       await $.tester.tap(executeBtn, warnIfMissed: false);
       await $.pumpAndSettle();
