@@ -250,6 +250,37 @@ class MockDataSource(readFixture: (String) -> String) {
         }
     }
 
+    /**
+     * A future's or option's open interest at [ts]: a slow wave around its base,
+     * deterministic like [priceAt] so reloads and live ticks agree. Null for
+     * anything that carries none (an index, an equity...).
+     */
+    private fun openInterestAt(symbolId: String, ts: Long): Long? {
+        val row = byId[symbolId] ?: return null
+        val base = when (row["segment"]) {
+            "FUT" -> FUTURE_BASE_OI
+            "OPT" -> optionBaseOi(row)
+            else -> return null
+        }
+        val wave = latticeNoise(symbolId, ts, 3 * 3_600_000L) * 0.12 +
+            latticeNoise(symbolId, ts, 20 * 60_000L) * 0.03 +
+            latticeNoise(symbolId, ts, 2 * 60_000L) * 0.004
+        return max(1.0, base * (1 + wave)).roundToLong()
+    }
+
+    /**
+     * `[timeMs, openInterest]` rows on the same interval grid as [candles], so
+     * each bar has its reading. Empty for a symbol with no open interest.
+     */
+    fun openInterestHistory(symbolId: String, intervalSeconds: Int, count: Int, to: Long): List<List<Number>> {
+        val intervalMs = intervalSeconds * 1000L
+        val last = Math.floorDiv(to, intervalMs) * intervalMs
+        return (count - 1 downTo 0).mapNotNull { i ->
+            val ts = last - i * intervalMs
+            openInterestAt(symbolId, ts)?.let { listOf(ts, it) }
+        }
+    }
+
     private var subscribed: Set<String> = emptySet()
     private val lastPrices = mutableMapOf<String, Double>()
 
@@ -277,7 +308,7 @@ class MockDataSource(readFixture: (String) -> String) {
             "chng" to round2(ltp - base),
             "chngPer" to round2((ltp - base) / base * 100),
             "ltt" to now,
-        ) + optionOiFields(symbolId) + depthFor(symbolId, ltp)
+        ) + optionOiFields(symbolId) + futureOiFields(symbolId) + depthFor(symbolId, ltp)
     }
 
     // -------------------------------------------------------------------
@@ -342,15 +373,11 @@ class MockDataSource(readFixture: (String) -> String) {
     private fun optionOiFields(symbolId: String): Row {
         val option = byId[symbolId] ?: return emptyMap()
         val strikeKey = option["strike"] as? String ?: return emptyMap()
-        val side = if (option["optType"] == "CE") "calls" else "puts"
-        val undId = option["undID"] as? String ?: ""
         val strike = strikeKey.toDouble()
-        fun table(key: String) = ((oiTable(undId, key) as? Map<*, *>)?.get(side) as? Map<*, *>)?.get(strikeKey) as? Number
-
-        val fallback = 120_000 * exp(-((strike - basePrice(undId)) / 400).pow(2)) + 20_000
-        val baseOi = table("byStrike")?.toDouble() ?: fallback
-        val liveOi = (baseOi * (1 + (Random.nextDouble() - 0.5) * 0.01)).roundToLong()
-        val magnitude = table("changeByStrike")?.toLong() ?: (baseOi * 0.03).roundToLong()
+        val baseOi = optionBaseOi(option)
+        // On the curve the Open Interest indicator plots, so its live bar joins it.
+        val liveOi = openInterestAt(symbolId, System.currentTimeMillis()) ?: baseOi.roundToLong()
+        val magnitude = optionOiTable(option, "changeByStrike")?.toLong() ?: (baseOi * 0.03).roundToLong()
         val oiChng = if ((strike / 50) % 3 == 0.0) -magnitude else magnitude
         val prevOi = liveOi - oiChng
         return mapOf(
@@ -361,8 +388,30 @@ class MockDataSource(readFixture: (String) -> String) {
         )
     }
 
+    /** The fixture's per-strike OI, else a bell around the ATM. */
+    private fun optionBaseOi(option: Row): Double {
+        val strike = (option["strike"] as? String)?.toDouble() ?: return OPTION_FALLBACK_OI
+        val undId = option["undID"] as? String ?: ""
+        val fallback = 120_000 * exp(-((strike - basePrice(undId)) / 400).pow(2)) + 20_000
+        return optionOiTable(option, "byStrike")?.toDouble() ?: fallback
+    }
+
+    private fun optionOiTable(option: Row, key: String): Number? {
+        val side = if (option["optType"] == "CE") "calls" else "puts"
+        val undId = option["undID"] as? String ?: ""
+        return ((oiTable(undId, key) as? Map<*, *>)?.get(side) as? Map<*, *>)?.get(option["strike"]) as? Number
+    }
+
+    /** OI on a future's tick, on the same curve as its history. */
+    private fun futureOiFields(symbolId: String): Row {
+        if (byId[symbolId]?.get("segment") != "FUT") return emptyMap()
+        return openInterestAt(symbolId, System.currentTimeMillis())?.let { mapOf("OI" to it) } ?: emptyMap()
+    }
+
     companion object {
         private const val DEPTH_LEVELS = 5
+        private const val FUTURE_BASE_OI = 4_000_000.0
+        private const val OPTION_FALLBACK_OI = 20_000.0
 
         private val rawIds = mapOf(
             "symbols" to R.raw.symbols, "oi" to R.raw.oi, "orders" to R.raw.orders,

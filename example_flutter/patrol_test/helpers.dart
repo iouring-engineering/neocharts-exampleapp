@@ -115,6 +115,7 @@ Future<void> openChartWithOverridesAndAwaitLoad(
         alerts: host,
         oiAnalytics: host,
         intradayAnalytics: host,
+        oiIndicator: host,
         fetchFunds: host.fetchFunds,
         fetchTopOptions: host.fetchTopOptions,
         widgetOverrides: widgetOverrides,

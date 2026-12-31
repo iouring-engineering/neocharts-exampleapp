@@ -23,6 +23,7 @@ class NeoChartScreen extends StatelessWidget {
       alerts: host,
       oiAnalytics: host,
       intradayAnalytics: host,
+      oiIndicator: host,
       fetchFunds: host.fetchFunds,
       fetchTopOptions: host.fetchTopOptions,
       tradeHistory: host.tradeHistory,

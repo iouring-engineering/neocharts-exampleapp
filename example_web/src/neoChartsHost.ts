@@ -18,6 +18,7 @@ import {
   oiChangeJson,
   oiJson,
   optionChainJson,
+  openInterestJson,
   pcrIntradayJson,
   placedOrder,
   positionPnl,
@@ -363,6 +364,10 @@ export function createHost(element: HTMLElement): {
     atmStraddleIntraday: (underlyingId) =>
       Promise.resolve(atmStraddleIntradayJson(underlyingId)),
     atmIvIntraday: (underlyingId) => Promise.resolve(atmIvIntradayJson(underlyingId)),
+
+    // oiIndicator: the same request as loadData; [timeMs, openInterest] rows.
+    openInterestHistory: (symbolId, _from, to, intervalSeconds, requiredBars) =>
+      Promise.resolve(openInterestJson(symbolId, requiredBars, intervalSeconds * 1000, to)),
 
     fetchFunds: () =>
       Promise.resolve(JSON.stringify({ availableMargin: 347500.0, usedMargin: 152500.0 })),

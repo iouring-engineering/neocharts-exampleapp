@@ -162,6 +162,15 @@ class NeoChartsBridge(
                 "pcrIntraday" -> data.pcrIntraday(call.text("underlyingId"))?.let(Json::stringify)
                 "atmStraddleIntraday" -> data.atmStraddleIntraday(call.text("underlyingId"))?.let(Json::stringify)
                 "atmIvIntraday" -> data.atmIvIntraday(call.text("underlyingId"))?.let(Json::stringify)
+                // oiIndicator: the same request as loadData
+                "openInterestHistory" -> Json.stringify(
+                    data.openInterestHistory(
+                        call.text("symbolId"),
+                        call.number("intervalSeconds").toInt(),
+                        call.number("requiredBars").toInt(),
+                        call.number("to").toLong().takeIf { it > 0 } ?: System.currentTimeMillis(),
+                    )
+                )
                 // funds, topOptions, close
                 "fetchFunds" -> Json.stringify(mapOf("availableMargin" to 347500.0, "usedMargin" to 152500.0))
                 "fetchTopOptions" -> Json.stringify(data.topOptions(call.text("underlyingId")))
@@ -193,7 +202,7 @@ class NeoChartsBridge(
 
 private const val MOUNT_RETRIES = 30
 private const val MOUNT_RETRY_MS = 100L
-private val CAPABILITIES = listOf("oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "tradeHistory", "close")
+private val CAPABILITIES = listOf("oco", "alerts", "oiAnalytics", "intradayAnalytics", "oiIndicator", "funds", "topOptions", "tradeHistory", "close")
 
 /**
  * One `mount` call through [invoke]. A just-warmed engine may not have

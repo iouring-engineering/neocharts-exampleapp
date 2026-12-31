@@ -335,6 +335,35 @@ final class MockDataSource {
         }
     }
 
+    /// A future's or option's open interest at `ts`: a slow wave around its
+    /// base, deterministic like `priceAt` so reloads and live ticks agree. Nil
+    /// for anything that carries none (an index, an equity...).
+    private func openInterestAt(_ symbolId: String, _ ts: Int64) -> Int64? {
+        guard let row = byId[symbolId] else { return nil }
+        let base: Double
+        switch row["segment"] as? String {
+        case "FUT": base = Self.futureBaseOi
+        case "OPT": base = optionBaseOi(row)
+        default: return nil
+        }
+        let wave = latticeNoise(symbolId, ts, 3 * 3_600_000) * 0.12 +
+            latticeNoise(symbolId, ts, 20 * 60_000) * 0.03 +
+            latticeNoise(symbolId, ts, 2 * 60_000) * 0.004
+        return Int64(max(1, base * (1 + wave)).rounded())
+    }
+
+    /// `[[time, openInterest], ...]` on the same interval grid as `candles`, so
+    /// each bar has its reading. Empty for a symbol with no open interest.
+    func openInterestHistory(symbolId: String, intervalSeconds: Int, count: Int, to: Int64) -> [[Any]] {
+        let intervalMs = Int64(intervalSeconds) * 1000
+        guard intervalMs > 0, count > 0 else { return [] }
+        let last = Int64((Double(to) / Double(intervalMs)).rounded(.down)) * intervalMs
+        return stride(from: count - 1, through: 0, by: -1).compactMap { i -> [Any]? in
+            let ts = last - Int64(i) * intervalMs
+            return openInterestAt(symbolId, ts).map { [ts, $0] as [Any] }
+        }
+    }
+
     private var subscribed: Set<String> = []
     private var lastPrices: [String: Double] = [:]
 
@@ -365,6 +394,7 @@ final class MockDataSource {
             "ltt": now,
         ]
         return tick.merging(optionOiFields(symbolId)) { _, new in new }
+            .merging(futureOiFields(symbolId)) { _, new in new }
             .merging(depthFor(symbolId, ltp)) { _, new in new }
     }
 
@@ -453,17 +483,11 @@ final class MockDataSource {
     // fixture's per-strike table (else a bell around the ATM), jittered.
     private func optionOiFields(_ symbolId: String) -> Row {
         guard let option = byId[symbolId], let strikeKey = option["strike"] as? String else { return [:] }
-        let side = option["optType"] as? String == "CE" ? "calls" : "puts"
-        let undId = option["undID"] as? String ?? ""
         let strike = Double(strikeKey) ?? 0
-        func table(_ key: String) -> NSNumber? {
-            ((oiTable(undId, key) as? Row)?[side] as? Row)?[strikeKey] as? NSNumber
-        }
-
-        let fallback = 120_000 * exp(-pow((strike - basePrice(undId)) / 400, 2)) + 20_000
-        let baseOi = table("byStrike")?.doubleValue ?? fallback
-        let liveOi = Int64((baseOi * (1 + (Double.random(in: 0 ..< 1) - 0.5) * 0.01)).rounded())
-        let magnitude = table("changeByStrike")?.int64Value ?? Int64((baseOi * 0.03).rounded())
+        let baseOi = optionBaseOi(option)
+        // On the curve the Open Interest indicator plots, so its live bar joins it.
+        let liveOi = openInterestAt(symbolId, nowMs()) ?? Int64(baseOi.rounded())
+        let magnitude = optionOiTable(option, "changeByStrike")?.int64Value ?? Int64((baseOi * 0.03).rounded())
         let oiChng = (strike / 50).truncatingRemainder(dividingBy: 3) == 0 ? -magnitude : magnitude
         let prevOi = liveOi - oiChng
         return [
@@ -473,4 +497,31 @@ final class MockDataSource {
             "vol": Int64((baseOi * 0.4 * (1 + Double.random(in: 0 ..< 1) * 0.05)).rounded()),
         ]
     }
+
+    /// The fixture's per-strike OI, else a bell around the ATM.
+    private func optionBaseOi(_ option: Row) -> Double {
+        guard let strikeKey = option["strike"] as? String, let strike = Double(strikeKey) else {
+            return Self.optionFallbackOi
+        }
+        let undId = option["undID"] as? String ?? ""
+        let fallback = 120_000 * exp(-pow((strike - basePrice(undId)) / 400, 2)) + 20_000
+        return optionOiTable(option, "byStrike")?.doubleValue ?? fallback
+    }
+
+    private func optionOiTable(_ option: Row, _ key: String) -> NSNumber? {
+        guard let strikeKey = option["strike"] as? String else { return nil }
+        let side = option["optType"] as? String == "CE" ? "calls" : "puts"
+        let undId = option["undID"] as? String ?? ""
+        return ((oiTable(undId, key) as? Row)?[side] as? Row)?[strikeKey] as? NSNumber
+    }
+
+    /// OI on a future's tick, on the same curve as its history.
+    private func futureOiFields(_ symbolId: String) -> Row {
+        guard byId[symbolId]?["segment"] as? String == "FUT",
+              let oi = openInterestAt(symbolId, nowMs()) else { return [:] }
+        return ["OI": oi]
+    }
+
+    private static let futureBaseOi = 4_000_000.0
+    private static let optionFallbackOi = 20_000.0
 }

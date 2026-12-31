@@ -14,7 +14,7 @@ final class NeoChartsBridge {
     private static let mountRetries = 30
     private static let mountRetryDelay: TimeInterval = 0.1
     private static let events = ["marketData", "orders", "positions", "actionFeedback", "ocoOrders", "alerts"]
-    private static let capabilities = ["oco", "alerts", "oiAnalytics", "intradayAnalytics", "funds", "topOptions", "tradeHistory", "close"]
+    private static let capabilities = ["oco", "alerts", "oiAnalytics", "intradayAnalytics", "oiIndicator", "funds", "topOptions", "tradeHistory", "close"]
 
     private let lifecycle: FlutterMethodChannel
     private let data: MockDataSource
@@ -224,6 +224,15 @@ final class NeoChartsBridge {
         case "pcrIntraday": return data.pcrIntraday(text("underlyingId"))
         case "atmStraddleIntraday": return data.atmStraddleIntraday(text("underlyingId"))
         case "atmIvIntraday": return data.atmIvIntraday(text("underlyingId"))
+        // oiIndicator: the same request as loadData
+        case "openInterestHistory":
+            let to = Int64(int(args["to"]))
+            return data.openInterestHistory(
+                symbolId: text("symbolId"),
+                intervalSeconds: int(args["intervalSeconds"]),
+                count: int(args["requiredBars"]),
+                to: to > 0 ? to : nowMs()
+            )
         // funds, topOptions, close
         case "fetchFunds": return ["availableMargin": 347500.0, "usedMargin": 152500.0]
         case "fetchTopOptions": return data.topOptions(text("underlyingId"))

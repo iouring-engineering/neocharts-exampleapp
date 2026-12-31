@@ -33,7 +33,8 @@ class NeoChartsRepository
         OttCapability,
         AlertsCapability,
         OiAnalyticsCapability,
-        IntradayAnalyticsCapability {
+        IntradayAnalyticsCapability,
+        OiIndicatorCapability {
   NeoChartsRepository({
     this.storageKey = 'scalper_chart',
     this.streamRate = StreamRate.r1,
@@ -209,22 +210,48 @@ class NeoChartsRepository
 
   @override
   Future<List<OHLC>> loadData(CandleRequest request) async {
-    // A benchmark override widens the window backward from `to` to fit the
-    // full bar count; the chart's own range would otherwise cap it.
-    final barCount = benchmarkBarCount;
-    final from = barCount == null
-        ? request.from
-        : request.to - barCount * request.intervalSeconds * 1000;
-
+    final window = _candleWindow(request);
     final bars = _dataSource.generateBars(
       symbolId: request.symbolId,
-      from: from,
+      from: window.from,
       to: request.to,
       intervalSeconds: request.intervalSeconds,
-      requiredBars: barCount ?? request.requiredBars,
+      requiredBars: window.bars,
     );
 
     return [for (final bar in bars) OHLC.fromJSON(bar)];
+  }
+
+  /// A benchmark override widens the window backward from `to` to fit the
+  /// full bar count; the chart's own range would otherwise cap it. Shared by
+  /// [loadData] and [openInterestHistory], so each candle has its OI.
+  ({int from, int bars}) _candleWindow(CandleRequest request) {
+    final barCount = benchmarkBarCount;
+
+    return (
+      from: barCount == null
+          ? request.from
+          : request.to - barCount * request.intervalSeconds * 1000,
+      bars: barCount ?? request.requiredBars,
+    );
+  }
+
+  @override
+  Future<List<OpenInterestPoint>> openInterestHistory(
+    CandleRequest request,
+  ) async {
+    final window = _candleWindow(request);
+
+    return [
+      for (final row in _dataSource.generateOpenInterest(
+        symbolId: request.symbolId,
+        from: window.from,
+        to: request.to,
+        intervalSeconds: request.intervalSeconds,
+        requiredBars: window.bars,
+      ))
+        OpenInterestPoint(time: row[0], value: row[1].toDouble()),
+    ];
   }
 
   @override
