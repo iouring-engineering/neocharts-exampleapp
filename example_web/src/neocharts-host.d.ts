@@ -261,6 +261,22 @@ export interface NeoChartsIntradayAnalytics {
   atmIvIntraday(underlyingId: string): Promise<string | null>
 }
 
+export interface NeoChartsOiIndicator {
+  /**
+   * The symbol's open interest over the same request `loadData` takes (so at
+   * a `nativeResolutions` interval), as a JSON array
+   * `[[timeMs, openInterest], ...]`, oldest first. Resolve `'[]'` (or null)
+   * for a symbol with no OI.
+   */
+  openInterestHistory(
+    symbolId: string,
+    from: number,
+    to: number,
+    intervalSeconds: number,
+    requiredBars: number,
+  ): Promise<string | null>
+}
+
 export interface NeoChartsFunds {
   fetchFunds(): Promise<string | null>
 }
@@ -308,6 +324,7 @@ export type NeoChartsHostObject = NeoChartsHost &
   Partial<NeoChartsAlerts> &
   Partial<NeoChartsOiAnalytics> &
   Partial<NeoChartsIntradayAnalytics> &
+  Partial<NeoChartsOiIndicator> &
   Partial<NeoChartsFunds> &
   Partial<NeoChartsTopOptions> &
   Partial<NeoChartsTradeHistory> &

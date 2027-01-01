@@ -301,4 +301,113 @@ void main() {
       expect(await afterTicks(t, OrderAction.sell, 1, 99999), hasLength(1));
     });
   });
+
+  group('openInterestHistory', () {
+    // A fixed window, so every call asks for the same bars.
+    CandleRequest request(
+      String symbolId, {
+      int to = 1767600000000,
+      int intervalSeconds = 60,
+      int bars = 30,
+    }) => CandleRequest(
+      symbolId: symbolId,
+      from: to - bars * intervalSeconds * 1000,
+      to: to,
+      intervalSeconds: intervalSeconds,
+      requiredBars: bars,
+    );
+
+    test('is offered as the OI indicator capability', () {
+      final repo = NeoChartsRepository(liveDataEnabled: false);
+      addTearDown(repo.dispose);
+
+      expect(repo, isA<OiIndicatorCapability>());
+    });
+
+    test('a future has a reading at every candle time', () async {
+      final repo = NeoChartsRepository(liveDataEnabled: false);
+      addTearDown(repo.dispose);
+      final future = (await repo.futures('NIFTY')).first;
+
+      final candles = await repo.loadData(request(future.id));
+      final oi = await repo.openInterestHistory(request(future.id));
+
+      expect(oi, hasLength(candles.length));
+      expect(oi.map((point) => point.time), candles.map((bar) => bar.time));
+      expect(oi.every((point) => point.value > 0), isTrue);
+    });
+
+    test('an option has a reading at every candle time', () async {
+      final repo = NeoChartsRepository(liveDataEnabled: false);
+      addTearDown(repo.dispose);
+      final option = (await repo.optionChain('NIFTY')).first;
+
+      final candles = await repo.loadData(request(option.id));
+      final oi = await repo.openInterestHistory(request(option.id));
+
+      expect(oi.map((point) => point.time), candles.map((bar) => bar.time));
+    });
+
+    test('a spot has none', () async {
+      final repo = NeoChartsRepository(liveDataEnabled: false);
+      addTearDown(repo.dispose);
+
+      expect(await repo.openInterestHistory(request('NIFTY')), isEmpty);
+    });
+
+    test('the same window gives the same readings', () async {
+      final repo = NeoChartsRepository(liveDataEnabled: false);
+      addTearDown(repo.dispose);
+      final future = (await repo.futures('NIFTY')).first;
+
+      final first = await repo.openInterestHistory(request(future.id));
+      final second = await repo.openInterestHistory(request(future.id));
+
+      expect(second, first);
+    });
+
+    test('an older page continues the newer one, not restarts it', () async {
+      final repo = NeoChartsRepository(liveDataEnabled: false);
+      addTearDown(repo.dispose);
+      final future = (await repo.futures('NIFTY')).first;
+      const to = 1767600000000;
+
+      final newer = await repo.openInterestHistory(request(future.id, to: to));
+      // The page before it ends one bar earlier than the newer one starts.
+      final older = await repo.openInterestHistory(
+        request(future.id, to: newer.first.time - 60000),
+      );
+      // The wider window holding both agrees with each page on its bars.
+      final both = await repo.openInterestHistory(
+        request(future.id, to: to, bars: 60),
+      );
+
+      final byTime = {for (final point in both) point.time: point.value};
+      for (final point in [...older, ...newer]) {
+        expect(byTime[point.time], point.value, reason: '${point.time}');
+      }
+    });
+
+    test('readings move: it is a curve, not a flat line', () async {
+      final repo = NeoChartsRepository(liveDataEnabled: false);
+      addTearDown(repo.dispose);
+      final future = (await repo.futures('NIFTY')).first;
+
+      final oi = await repo.openInterestHistory(
+        request(future.id, bars: 200, intervalSeconds: 300),
+      );
+
+      expect(oi.map((point) => point.value).toSet().length, greaterThan(20));
+    });
+
+    test('a future\'s live tick carries OI on the same curve', () async {
+      final repo = NeoChartsRepository();
+      addTearDown(repo.dispose);
+      final future = (await repo.futures('NIFTY')).first;
+
+      final tick = (await repo.marketData({future.id}).first).single;
+
+      expect(double.parse(tick.marketData.oI), greaterThan(0));
+    });
+  });
 }

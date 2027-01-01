@@ -544,6 +544,7 @@ function tickFor(symbolId: string): Record<string, unknown> {
     chngPer: Math.round(((ltp - base) / base) * 10000) / 100,
     ltt: Date.now(),
     ...optionOiFields(symbolId),
+    ...futureOiFields(symbolId),
   }
 }
 
@@ -643,27 +644,83 @@ function depthFor(symbolId: string): Record<string, unknown> {
   }
 }
 
+// Open interest for the contracts that carry it (futures and options): a
+// slow wave around a base, deterministic like `priceAt`, so the Open Interest
+// indicator's history, a reload and the live ticks all sit on one curve.
+const FUTURE_BASE_OI = 4_000_000
+
+/** An option's base OI: the fixture's per-strike table, else a bell around the ATM. */
+function optionBaseOi(option: SymbolInfo): number {
+  if (!option.strike || !option.optType) return 20_000
+  const strike = Number(option.strike)
+  const side = option.optType === 'CE' ? 'calls' : 'puts'
+  const byStrike = analyticsFor(option.undID ?? '')?.oi?.byStrike ?? { calls: {}, puts: {} }
+  const atm = data().basePrices[option.undID ?? ''] ?? 22600
+  const fallback = Math.round(
+    120_000 * Math.exp(-(((strike - atm) / 400) ** 2)) + 20_000,
+  )
+  return byStrike[side][option.strike] ?? fallback
+}
+
+/** A future's or option's base OI; null for anything that carries none. */
+function openInterestBase(symbolId: string): number | null {
+  if (data().futureSymbols.some((f) => f.id === symbolId)) return FUTURE_BASE_OI
+  const option = data().optionChain.find((o) => o.id === symbolId)
+  return option ? optionBaseOi(option) : null
+}
+
+function openInterestCurve(symbolId: string, base: number, ts: number): number {
+  const wave =
+    latticeNoise(symbolId, ts, 3 * 3_600_000) * 0.12 +
+    latticeNoise(symbolId, ts, 20 * 60_000) * 0.03 +
+    latticeNoise(symbolId, ts, 2 * 60_000) * 0.004
+  return Math.max(1, Math.round(base * (1 + wave)))
+}
+
+/**
+ * `[[timeMs, openInterest], ...]` on the same interval grid as `makeBars`, so
+ * each bar has its reading: the oiIndicator capability's reply. `'[]'` for a
+ * symbol with no open interest.
+ */
+export function openInterestJson(
+  symbolId: string,
+  count: number,
+  intervalMs: number,
+  to: number,
+): string {
+  const base = openInterestBase(symbolId)
+  if (base === null) return '[]'
+  const rows: number[][] = []
+  const last = Math.floor(to / intervalMs) * intervalMs
+  for (let i = count - 1; i >= 0; i--) {
+    const ts = last - i * intervalMs
+    rows.push([ts, openInterestCurve(symbolId, base, ts)])
+  }
+  return JSON.stringify(rows)
+}
+
+/** OI on a future's tick, on the same curve as its history. */
+function futureOiFields(symbolId: string): Record<string, unknown> {
+  if (!data().futureSymbols.some((f) => f.id === symbolId)) return {}
+  return { OI: openInterestCurve(symbolId, FUTURE_BASE_OI, Date.now()) }
+}
+
 // Open interest / volume for an option tick, so the option chain's OI
 // columns, OI bars and support/resistance markers have something to show.
 // Base OI comes from the fixture's per-strike table (strikes outside it
-// fall back to a bell shape around the ATM), with a little jitter per tick.
-// Every third strike is given a negative OI change so both colours appear.
-// Non-option symbols get no extra fields.
+// fall back to a bell shape around the ATM); the live value is on the curve
+// the Open Interest indicator plots. Every third strike is given a negative
+// OI change so both colours appear. Non-option symbols get no extra fields.
 function optionOiFields(symbolId: string): Record<string, unknown> {
   const option = data().optionChain.find((o) => o.id === symbolId)
   if (!option?.strike || !option.optType) return {}
 
   const strike = Number(option.strike)
   const side = option.optType === 'CE' ? 'calls' : 'puts'
-  const oi = analyticsFor(option.undID ?? '')?.oi
-  const byStrike = oi?.byStrike ?? { calls: {}, puts: {} }
-  const changeByStrike = oi?.changeByStrike ?? { calls: {}, puts: {} }
-  const atm = data().basePrices[option.undID ?? ''] ?? 22600
-  const fallback = Math.round(
-    120_000 * Math.exp(-(((strike - atm) / 400) ** 2)) + 20_000,
-  )
-  const baseOi = byStrike[side][option.strike] ?? fallback
-  const liveOi = Math.round(baseOi * (1 + (Math.random() - 0.5) * 0.01))
+  const changeByStrike =
+    analyticsFor(option.undID ?? '')?.oi?.changeByStrike ?? { calls: {}, puts: {} }
+  const baseOi = optionBaseOi(option)
+  const liveOi = openInterestCurve(symbolId, baseOi, Date.now())
   const magnitude = changeByStrike[side][option.strike] ?? Math.round(baseOi * 0.03)
   const oiChng = (strike / 50) % 3 === 0 ? -magnitude : magnitude
   const prevOi = liveOi - oiChng

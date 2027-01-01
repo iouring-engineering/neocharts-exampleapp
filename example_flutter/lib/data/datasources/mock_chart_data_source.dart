@@ -365,11 +365,10 @@ class MockChartDataSource {
     return value ~/ 1000000;
   }
 
-  /// `[timestamp, open, high, low, close, volume]` rows. Spots and futures
-  /// converge into their tick band at the end, options into 110-120 (both
-  /// scaled per underlying), so the last candle meets the live ticks.
-  List<List<dynamic>> generateBars({
-    required String symbolId,
+  /// The bars a [generateBars] call over this window returns: the first bar's
+  /// time, how many there are and the interval. Shared with
+  /// [generateOpenInterest] so each bar has its OI reading.
+  ({int startTime, int barCount, int intervalMs}) _barWindow({
     required int from,
     required int to,
     required int intervalSeconds,
@@ -404,6 +403,29 @@ class MockChartDataSource {
 
       barCount = min(barCount, availableBars);
     }
+
+    return (startTime: startTime, barCount: barCount, intervalMs: intervalMs);
+  }
+
+  /// `[timestamp, open, high, low, close, volume]` rows. Spots and futures
+  /// converge into their tick band at the end, options into 110-120 (both
+  /// scaled per underlying), so the last candle meets the live ticks.
+  List<List<dynamic>> generateBars({
+    required String symbolId,
+    required int from,
+    required int to,
+    required int intervalSeconds,
+    required int requiredBars,
+  }) {
+    final window = _barWindow(
+      from: from,
+      to: to,
+      intervalSeconds: intervalSeconds,
+      requiredBars: requiredBars,
+    );
+    final intervalMs = window.intervalMs;
+    final barCount = window.barCount;
+    final startTime = window.startTime;
 
     final symbol = _byId[symbolId];
     final und = _underlyingOf(symbol);
@@ -700,6 +722,8 @@ class MockChartDataSource {
         ...common,
         'ltq': 10 + _random.nextInt(90),
         'oi': _random3(),
+        // The SDK reads `OI`; on a future it is the Open Interest curve.
+        if (kind == _Kind.future) 'OI': _liveOpenInterest(id),
         'volume': _random3(),
       };
     }
@@ -709,7 +733,7 @@ class MockChartDataSource {
       ...common,
       'ltq': 1 + _random.nextInt(99),
       'oiChng': _random3(),
-      'OI': _random3(),
+      'OI': _liveOpenInterest(id),
       'vwap': price,
       'vol': _random3(),
       'itm': _random.nextBool().toString(),
@@ -791,6 +815,120 @@ class MockChartDataSource {
   // ---------------------------------------------------------------------------
   // Open interest
   // ---------------------------------------------------------------------------
+
+  // The Open Interest indicator's history: a slow wave around a base per
+  // contract, deterministic (a hash, not `_random`) so a reload, a pan-back
+  // page and the live ticks all sit on one curve.
+
+  static const _futureBaseOi = 4000000;
+
+  /// A future's or option's base OI; null for anything that carries none.
+  double? _openInterestBase(String symbolId) {
+    final symbol = _byId[symbolId];
+    final und = _underlyingOf(symbol);
+
+    return switch (_kindOf(symbol, und)) {
+      _Kind.future => _futureBaseOi * und!.scale,
+      _Kind.option => _optionBaseOi(und!, symbol!),
+      _Kind.spot || _Kind.other => null,
+    };
+  }
+
+  /// Bigger near the money, puts a little heavier, like [_oi] but fixed.
+  double _optionBaseOi(_Underlying und, Map<String, dynamic> option) {
+    final spot = _defaultPrice(und.id);
+    final atm = und.strikes.reduce(
+      (a, b) => (spot - b).abs() < (spot - a).abs() ? b : a,
+    );
+    final strike = int.tryParse('${option['strike']}') ?? atm;
+    final distance = (strike - atm).abs() / und.strikeStep;
+    final base = max(10000, 100000 - distance * 2500);
+
+    return base * (option['optType'] == 'CE' ? 1.0 : 1.2);
+  }
+
+  double _seededUnit(String seed) {
+    var hash = 0;
+    for (final unit in seed.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7FFFFFFF;
+    }
+
+    return Random(hash).nextDouble();
+  }
+
+  /// Smooth noise in [-1, 1], a smoothstep between random lattice points.
+  double _latticeNoise(String symbolId, int ts, int spacingMs) {
+    final n = ts ~/ spacingMs;
+    final frac = ts / spacingMs - n;
+    final a = _seededUnit('$symbolId:$spacingMs:$n') * 2 - 1;
+    final b = _seededUnit('$symbolId:$spacingMs:${n + 1}') * 2 - 1;
+    final smooth = frac * frac * (3 - 2 * frac);
+
+    return a + (b - a) * smooth;
+  }
+
+  int _openInterestAt(String symbolId, double base, int ts) {
+    final wave =
+        _latticeNoise(symbolId, ts, const Duration(hours: 3).inMilliseconds) *
+            0.12 +
+        _latticeNoise(
+              symbolId,
+              ts,
+              const Duration(minutes: 20).inMilliseconds,
+            ) *
+            0.03 +
+        _latticeNoise(symbolId, ts, const Duration(minutes: 2).inMilliseconds) *
+            0.004;
+
+    return max(1, (base * (1 + wave)).round());
+  }
+
+  /// `[timestamp, openInterest]` rows on the same bar times as
+  /// [generateBars] for the same window, so each candle has its reading.
+  /// Empty for a symbol that carries no OI (a spot, a commodity...).
+  List<List<int>> generateOpenInterest({
+    required String symbolId,
+    required int from,
+    required int to,
+    required int intervalSeconds,
+    required int requiredBars,
+  }) {
+    final base = _openInterestBase(symbolId);
+    if (base == null) return const [];
+
+    final window = _barWindow(
+      from: from,
+      to: to,
+      intervalSeconds: intervalSeconds,
+      requiredBars: requiredBars,
+    );
+
+    return [
+      for (var i = 0; i < window.barCount; i++)
+        [
+          window.startTime + i * window.intervalMs,
+          _openInterestAt(
+            symbolId,
+            base,
+            window.startTime + i * window.intervalMs,
+          ),
+        ],
+    ];
+  }
+
+  /// [symbolId]'s OI now, on the curve [generateOpenInterest] plots, for its
+  /// live tick; 0 for a symbol with none.
+  int _liveOpenInterest(String symbolId) {
+    final base = _openInterestBase(symbolId);
+
+    return base == null
+        ? 0
+        : _openInterestAt(
+            symbolId,
+            base,
+            DateTime.now().millisecondsSinceEpoch,
+          );
+  }
 
   int _oi(_Underlying und, int atm, int strike, String type) {
     final distance = (strike - atm).abs() / und.strikeStep;
